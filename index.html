@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Lawn Care Client Map</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; font-family: system-ui, sans-serif; }
+  #app { display: flex; height: 100%; }
+  #sidebar {
+    width: 320px; background: #f7f9f7; border-right: 1px solid #d8e0d8;
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  #sidebar header { padding: 14px 16px; background: #2e7d32; color: #fff; }
+  #sidebar header h1 { margin: 0; font-size: 17px; }
+  #sidebar header p { margin: 4px 0 0; font-size: 12px; opacity: .85; }
+  .section { padding: 10px 16px; border-bottom: 1px solid #e4ebe4; }
+  .section h4 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; color: #666; letter-spacing: .5px; }
+  input[type=text], input[type=password] {
+    width: 100%; padding: 8px 10px; border: 1px solid #c8d2c8;
+    border-radius: 6px; font-size: 13px; font-family: inherit;
+  }
+  .row { display: flex; gap: 6px; margin-top: 6px; }
+  .row input { flex: 1; }
+  .row button {
+    padding: 8px 10px; border: 1px solid #c8d2c8; border-radius: 6px;
+    background: #fff; cursor: pointer; font-size: 12px; white-space: nowrap;
+  }
+  .row button:hover { background: #eef4ee; }
+  .row button.primary { background: #2e7d32; color: #fff; border-color: #2e7d32; }
+  .row button.primary:hover { background: #256428; }
+  .row button:disabled { opacity: .5; cursor: default; }
+  #list { flex: 1; overflow-y: auto; padding: 0 8px 8px; }
+  .client {
+    display: flex; align-items: center; gap: 8px;
+    padding: 9px 8px; border-radius: 6px; cursor: pointer;
+    border-bottom: 1px solid #e4ebe4; font-size: 13px;
+  }
+  .client:hover { background: #eef4ee; }
+  .client .dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+  .client .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .client .num { color: #888; font-size: 11px; }
+  .client .del {
+    border: none; background: none; color: #c62828; cursor: pointer;
+    font-size: 14px; padding: 0 4px;
+  }
+  #empty { padding: 20px; text-align: center; color: #999; font-size: 13px; }
+  #map { flex: 1; }
+  #status {
+    position: absolute; bottom: 16px; left: 336px; z-index: 1000;
+    background: #fff; padding: 8px 14px; border-radius: 6px;
+    box-shadow: 0 2px 8px rgba(0,0,0,.2); font-size: 13px; display: none;
+    max-width: 60vw;
+  }
+  .leaflet-popup-content { font-size: 13px; }
+  .leaflet-popup-content b { display: block; margin-bottom: 4px; }
+  .popup-del { color: #c62828; cursor: pointer; font-size: 12px; }
+  .small { font-size: 11px; color: #777; margin-top: 4px; }
+  a { color: #2e7d32; }
+</style>
+</head>
+<body>
+<div id="app">
+  <aside id="sidebar">
+    <header>
+      <h1>🌿 Lawn Care Clients</h1>
+      <p>Click the map or search an address to add a client</p>
+    </header>
+
+    <div class="section">
+      <h4>Search address</h4>
+      <div class="row">
+        <input id="addrInput" type="text" placeholder="e.g. 123 Main St, Austin TX" />
+        <button id="addrBtn" class="primary">Find</button>
+      </div>
+      <div class="small">Powered by OpenStreetMap Nominatim</div>
+    </div>
+
+    <div class="section">
+      <h4>API key (routing)</h4>
+      <input id="keyInput" type="password" placeholder="OpenRouteService API key" />
+      <div class="row">
+        <button id="keySave">Save key</button>
+        <button id="keyForget">Forget</button>
+      </div>
+      <div class="small">Get a free key at <a href="https://openrouteservice.org/dev/#/signup" target="_blank" rel="noopener">openrouteservice.org</a></div>
+    </div>
+
+    <div class="section">
+      <h4>Filter</h4>
+      <input id="search" type="text" placeholder="Search clients…" />
+    </div>
+
+    <div class="section">
+      <h4>Route</h4>
+      <div class="row">
+        <button id="optimizeBtn" class="primary">🚚 Optimize route</button>
+      </div>
+      <div class="row">
+        <button id="clearBtn">Clear all clients</button>
+      </div>
+    </div>
+
+    <div class="section">
+      <h4>Import / Export</h4>
+      <div class="row">
+        <button id="exportBtn">⬇ Export CSV</button>
+        <button id="importBtn">⬆ Import CSV</button>
+      </div>
+      <input id="csvInput" type="file" accept=".csv,text/csv" style="display:none" />
+    </div>
+
+    <div id="list"></div>
+  </aside>
+  <div id="map"></div>
+  <div id="status"></div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+(() => {
+  'use strict';
+
+  // ---------- constants ----------
+  const STORAGE_KEY = 'lawnClients.v2';
+  const KEY_STORAGE = 'orsApiKey';
+  const PALETTE = ['#2e7d32', '#1565c0', '#ef6c00', '#6a1b9a', '#00838f', '#ad1457', '#558b2f', '#4527a0'];
+  const DEFAULT_CENTER = [39.8, -98.6];
+  const DEFAULT_ZOOM = 4;
+  const ORS_URL = 'https://api.openrouteservice.org/v2/directions/driving-car/geojson';
+
+  // ---------- state ----------
+  let clients = loadClients();
+  const markers = new Map();
+  let colorIndex = 0;
+  let activeFilter = '';
+  let routeLine = null;
+  let routeSummary = null;   // { km, minutes }
+
+  // ---------- map ----------
+  const map = L.map('map').setView(DEFAULT_CENTER, DEFAULT_ZOOM);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+  }).addTo(map);
+
+  // ---------- storage ----------
+  function loadClients() {
+    try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; }
+    catch { return []; }
+  }
+  function saveClients() { localStorage.setItem(STORAGE_KEY, JSON.stringify(clients)); }
+
+  // ---------- icons / popups ----------
+  function makeIcon(color) {
+    return L.divIcon({
+      className: '',
+      html: `<div style="width:22px;height:22px;border-radius:50%;background:${color};
+             border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4);"></div>`,
+      iconSize: [22, 22], iconAnchor: [11, 11]
+    });
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, ch =>
+      ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[ch]));
+  }
+
+  function renderPopup(c) {
+    return `<b>${escapeHtml(c.name)}</b>
+            <span style="color:#666;font-size:11px;">${c.lat.toFixed(5)}, ${c.lng.toFixed(5)}</span><br>
+            ${c.address ? `<span style="color:#444;font-size:11px;">${escapeHtml(c.address)}</span><br>` : ''}
+            <span class="popup-del">Delete this client</span>`;
+  }
+
+  function addMarkerToMap(client) {
+    const marker = L.marker([client.lat, client.lng], { icon: makeIcon(client.color) }).addTo(map);
+    marker.bindPopup(renderPopup(client));
+    marker.on('popupopen', () => {
+      const el = marker.getPopup().getElement();
+      const del = el && el.querySelector('.popup-del');
+      if (del) del.onclick = () => removeClient(client.id);
+    });
+    markers.set(client.id, marker);
+    return marker;
+  }
+
+  // ---------- add / remove ----------
+  function addClient(lat, lng, name, address = '') {
+    const id = 'c' + Date.now() + Math.random().toString(36).slice(2, 7);
+    const color = PALETTE[colorIndex++ % PALETTE.length];
+    const client = { id, lat, lng, name, color, address };
+    clients.push(client);
+    saveClients();
+    addMarkerToMap(client);
+    renderList();
+    return client;
+  }
+
+  function removeClient(id) {
+    const idx = clients.findIndex(c => c.id === id);
+    if (idx === -1) return;
+    clients.splice(idx, 1);
+    const m = markers.get(id);
+    if (m) { map.removeLayer(m); markers.delete(id); }
+    saveClients();
+    renderList();
+    clearRouteLine();
+  }
+
+  // ---------- list ----------
+  function renderList() {
+    const list = document.getElementById('list');
+    const q = activeFilter.trim().toLowerCase();
+    const filtered = clients.filter(c =>
+      !q || c.name.toLowerCase().includes(q) || (c.address || '').toLowerCase().includes(q));
+
+    if (filtered.length === 0) {
+      list.innerHTML = `<div id="empty">${clients.length ? 'No matching clients.' : 'No clients yet.<br>Click the map or search an address.'}</div>`;
+      return;
+    }
+
+    list.innerHTML = '';
+    filtered.forEach((c, i) => {
+      const row = document.createElement('div');
+      row.className = 'client';
+      row.innerHTML = `
+        <span class="dot" style="background:${c.color}"></span>
+        <span class="name" title="${escapeHtml(c.address || '')}">${escapeHtml(c.name)}</span>
+        <span class="num">${i + 1}</span>
+        <button class="del" title="Delete">✕</button>`;
+      const focus = () => focusClient(c.id);
+      row.querySelector('.name').onclick = focus;
+      row.querySelector('.dot').onclick = focus;
+      row.querySelector('.del').onclick = (e) => {
+        e.stopPropagation();
+        if (confirm(`Delete "${c.name}"?`)) removeClient(c.id);
+      };
+      list.appendChild(row);
+    });
+  }
+
+  function focusClient(id) {
+    const c = clients.find(x => x.id === id);
+    if (!c) return;
+    map.setView([c.lat, c.lng], 15);
+    const m = markers.get(id);
+    if (m) m.openPopup();
+  }
+
+  // ---------- route: optimize order (nearest neighbor) ----------
+  function haversine(a, b) {
+    const R = 6371, toRad = d => d * Math.PI / 180;
+    const dLat = toRad(b.lat - a.lat), dLng = toRad(b.lng - a.lng);
+    const s = Math.sin(dLat/2)**2 + Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng/2)**2;
+    return 2 * R * Math.asin(Math.sqrt(s));
+  }
+  function nearestNeighborOrder(route) {
+    if (route.length < 3) return route.slice();
+    const remaining = route.slice(1);
+    const ordered = [route[0]];
+    while (remaining.length) {
+      const last = ordered[ordered.length - 1];
+      let bestIdx = 0, bestDist = Infinity;
+      for (let i = 0; i < remaining.length; i++) {
+        const d = haversine(last, remaining[i]);
+        if (d < bestDist) { bestDist = d; bestIdx = i; }
+      }
+      ordered.push(remaining.splice(bestIdx, 1)[0]);
+    }
+    return ordered;
+  }
+
+  // ---------- route: real driving directions via ORS ----------
+  async function optimizeAndRoute() {
+    if (clients.length < 2) { showStatus('Add at least 2 clients first.'); return; }
+    const key = localStorage.getItem(KEY_STORAGE);
+    if (!key) { showStatus('Add your OpenRouteService API key first.'); return; }
+
+    const ordered = nearestNeighborOrder(clients);
+    clients = ordered;
+    saveClients();
+    renderList();
+
+    showStatus('Fetching driving route…', 60000);
+    try {
+      const coords = ordered.map(c => [c.lng, c.lat]);
+      const res = await fetch(ORS_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': key },
+        body: JSON.stringify({ coordinates: coords, instructions: false })
+      });
+      if (!res.ok) {
+        const t = await res.text();
+        throw new Error(`ORS ${res.status}: ${t.slice(0, 200)}`);
+      }
+      const data = await res.json();
+      const feature = data.features[0];
+      const km = feature.properties.summary.distance / 1000;
+      const min = feature.properties.summary.duration / 60;
+      routeSummary = { km, minutes: min };
+
+      drawRouteLine(feature.geometry.coordinates.map(([lng, lat]) => [lat, lng]));
+      showStatus(`Route: ${km.toFixed(1)} km · ~${Math.round(min)} min · ${ordered.length} stops`);
+    } catch (err) {
+      console.error(err);
+      // fallback: draw straight-line approximation
+      drawRouteLine(ordered.map(c => [c.lat, c.lng]), true);
+      const straight = routeDistanceKm(ordered);
+      routeSummary = { km: straight, minutes: null, approximate: true };
+      showStatus(`Routing failed (${err.message}). Showing straight-line estimate: ${straight.toFixed(1)} km.`);
+    }
+  }
+
+  function routeDistanceKm(route) {
+    let sum = 0;
+    for (let i = 1; i < route.length; i++) sum += haversine(route[i-1], route[i]);
+    return sum;
+  }
+
+  function drawRouteLine(latlngs, approximate = false) {
+    clearRouteLine();
+    if (!latlngs || latlngs.length < 2) return;
+    routeLine = L.polyline(latlngs, {
+      color: '#1565c0', weight: 5, opacity: 0.75,
+      dashArray: approximate ? '8 6' : null
+    }).addTo(map);
+    map.fitBounds(routeLine.getBounds(), { padding: [40, 40] });
+  }
+
+  function clearRouteLine() {
+    if (routeLine) { map.removeLayer(routeLine); routeLine = null; }
+    routeSummary = null;
+  }
+
+  // ---------- address search (Nominatim) ----------
+  async function searchAddress(q) {
+    if (!q.trim()) return;
+    showStatus('Searching address…', 30000);
+    try {
+      const url = `https://nominatim.openstreetmap.org/search?format=json&limit=5&q=${encodeURIComponent(q)}`;
+      const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
+      if (!res.ok) throw new Error(`Nominatim ${res.status}`);
+      const results = await res.json();
+      if (!results.length) { showStatus('No results for that address.'); return; }
+
+      // Show results in map + let user pick via popup, OR add first result if only one
+      if (results.length === 1) {
+        const r = results[0];
+        promptAddClient(parseFloat(r.lat), parseFloat(r.lon), r.display_name);
+      } else {
+        showAddressPicker(results);
+      }
+    } catch (err) {
+      console.error(err);
+      showStatus(`Address lookup failed: ${err.message}`);
+    }
+  }
+
+  function showAddressPicker(results) {
+    // Drop a temp marker for each result; clicking adds that one
+    const tempMarkers = [];
+    const group = L.featureGroup();
+    results.forEach(r => {
+      const m = L.marker([parseFloat(r.lat), parseFloat(r.lon)]).addTo(map);
+      m.bindPopup(
+        `<b>${escapeHtml(r.display_name)}</b><br>
+         <span class="popup-del" data-lat="${r.lat}" data-lon="${r.lon}" data-name="${escapeHtml(r.display_name)}">Add as client</span>`
+      );
+      m.on('popupopen', () => {
+        const el = m.getPopup().getElement();
+        const btn = el && el.querySelector('.popup-del');
+        if (btn) btn.onclick = () => {
+          const lat = parseFloat(btn.dataset.lat);
+          const lon = parseFloat(btn.dataset.lon);
+          const name = prompt('Client name:', btn.dataset.name.slice(0, 60)) || 'New Client';
+          addClient(lat, lon, name.trim(), btn.dataset.name);
+          tempMarkers.forEach(t => map.removeLayer(t));
+          showStatus('Client added.');
+        };
+      });
+      tempMarkers.push(m);
+      group.addLayer(m);
+    });
+    map.fitBounds(group.getBounds(), { padding: [60, 60] });
+    showStatus(`${results.length} matches. Click a pin, then "Add as client".`, 6000);
+  }
+
+  function promptAddClient(lat, lng, address) {
+    const def = address.split(',')[0].trim();
+    const name = prompt(`Client name for "${def}"?`, def);
+    if (!name || !name.trim()) return;
+    addClient(lat, lng, name.trim(), address);
+    map.setView([lat, lng], 15);
+    showStatus('Client added.');
+  }
+
+  // ---------- CSV export / import ----------
+  function exportCSV() {
+    if (!clients.length) { showStatus('No clients to export.'); return; }
+    const escape = v => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
+    const rows = [['name','address','lat','lng']];
+    clients.forEach(c => rows.push([c.name, c.address || '', c.lat, c.lng]));
+    const csv = rows.map(r => r.map(escape).join(',')).join('\r\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `lawn-clients-${new Date().toISOString().slice(0,10)}.csv`;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    showStatus(`Exported ${clients.length} clients.`);
+  }
+
+  function parseCSV(text) {
+    const rows = [];
+    let cur = [], field = '', inQuotes = false;
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i], next = text[i+1];
+      if (inQuotes) {
+        if (ch === '"' && next === '"') { field += '"'; i++; }
+        else if (ch === '"') { inQuotes = false; }
+        else { field += ch; }
+      } else {
+        if (ch === '"') inQuotes = true;
+        else if (ch === ',') { cur.push(field); field = ''; }
+        else if (ch === '\n') { cur.push(field); rows.push(cur); cur = []; field = ''; }
+        else if (ch === '\r') { /* skip */ }
+        else field += ch;
+      }
+    }
+    if (field.length || cur.length) { cur.push(field); rows.push(cur); }
+    return rows.filter(r => r.length && r.some(v => v.trim() !== ''));
+  }
+
+  function importCSV(file) {
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const rows = parseCSV(String(reader.result));
+        if (!rows.length) throw new Error('Empty CSV');
+        const header = rows[0].map(h => h.trim().toLowerCase());
+        const idx = k => header.indexOf(k);
+        const iName = idx('name'), iAddr = idx('address'), iLat = idx('lat'), iLng = idx('lng');
+        if (iName < 0 || iLat < 0 || iLng < 0) {
+          throw new Error('CSV must have header columns: name, lat, lng (address optional)');
+        }
+        let added = 0, skipped = 0;
+        for (let r = 1; r < rows.length; r++) {
+          const row = rows[r];
+          const name = (row[iName] || '').trim();
+          const lat = parseFloat(row[iLat]);
+          const lng = parseFloat(row[iLng]);
+          const address = iAddr >= 0 ? (row[iAddr] || '').trim() : '';
+          if (!name || !isFinite(lat) || !isFinite(lng)) { skipped++; continue; }
+          addClient(lat, lng, name, address);
+          added++;
+        }
+        showStatus(`Imported ${added} client(s)${skipped ? `, skipped ${skipped}` : ''}.`);
+        if (clients.length) {
+          const bounds = L.latLngBounds(clients.map(c => [c.lat, c.lng]));
+          map.fitBounds(bounds, { padding: [50, 50] });
+        }
+      } catch (err) {
+        console.error(err);
+        showStatus(`Import failed: ${err.message}`);
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  // ---------- status ----------
+  let statusTimer = null;
+  function showStatus(msg, ms = 3500) {
+    const el = document.getElementById('status');
+    el.textContent = msg;
+    el.style.display = 'block';
+    clearTimeout(statusTimer);
+    statusTimer = setTimeout(() => { el.style.display = 'none'; }, ms);
+  }
+
+  // ---------- wire up ----------
+  map.on('click', (e) => {
+    const name = prompt('Client name:', 'New Client');
+    if (!name || !name.trim()) return;
+    addClient(e.latlng.lat, e.latlng.lng, name.trim());
+  });
+
+  document.getElementById('search').addEventListener('input', (e) => {
+    activeFilter = e.target.value; renderList();
+  });
+
+  document.getElementById('addrInput').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') document.getElementById('addrBtn').click();
+  });
+  document.getElementById('addrBtn').addEventListener('click', () => {
+    searchAddress(document.getElementById('addrInput').value);
+  });
+
+  const keyInput = document.getElementById('keyInput');
+  const savedKey = localStorage.getItem(KEY_STORAGE);
+  if (savedKey) keyInput.value = savedKey;
+  document.getElementById('keySave').addEventListener('click', () => {
+    const v = keyInput.value.trim();
+    if (!v) { showStatus('Enter a key first.'); return; }
+    localStorage.setItem(KEY_STORAGE, v);
+    showStatus('API key saved.');
+  });
+  document.getElementById('keyForget').addEventListener('click', () => {
+    localStorage.removeItem(KEY_STORAGE);
+    keyInput.value = '';
+    showStatus('API key removed.');
+  });
+
+  document.getElementById('optimizeBtn').addEventListener('click', optimizeAndRoute);
+  document.getElementById('clearBtn').addEventListener('click', () => {
+    if (!clients.length) return;
+    if (!confirm(`Delete all ${clients.length} clients?`)) return;
+    clients = [];
+    markers.forEach(m => map.removeLayer(m));
+    markers.clear();
+    clearRouteLine();
+    saveClients(); renderList(); showStatus('All clients cleared.');
+  });
+
+  document.getElementById('exportBtn').addEventListener('click', exportCSV);
+  document.getElementById('importBtn').addEventListener('click', () => {
+    document.getElementById('csvInput').click();
+  });
+  document.getElementById('csvInput').addEventListener('change', (e) => {
+    const f = e.target.files[0];
+    if (f) importCSV(f);
+    e.target.value = '';
+  });
+
+  // ---------- initial ----------
+  clients.forEach(addMarkerToMap);
+  renderList();
+  if (clients.length) {
+    const bounds = L.latLngBounds(clients.map(c => [c.lat, c.lng]));
+    map.fitBounds(bounds, { padding: [50, 50] });
+  }
+})();
+</script>
+</body>
+</html>
