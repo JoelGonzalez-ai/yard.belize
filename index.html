@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Lawn Care Client Map</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; font-family: system-ui, sans-serif; }
+  #app { display: flex; height: 100%; }
+  #sidebar {
+    width: 300px; background: #f7f9f7; border-right: 1px solid #d8e0d8;
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  #sidebar header {
+    padding: 14px 16px; background: #2e7d32; color: #fff;
+  }
+  #sidebar header h1 { margin: 0; font-size: 17px; }
+  #sidebar header p { margin: 4px 0 0; font-size: 12px; opacity: .85; }
+  #searchWrap { padding: 10px 16px; }
+  #searchWrap input {
+    width: 100%; padding: 8px 10px; border: 1px solid #c8d2c8;
+    border-radius: 6px; font-size: 13px;
+  }
+  #controls { display: flex; gap: 8px; padding: 0 16px 10px; }
+  #controls button {
+    flex: 1; padding: 8px; border: 1px solid #c8d2c8; border-radius: 6px;
+    background: #fff; cursor: pointer; font-size: 12px;
+  }
+  #controls button:hover { background: #eef4ee; }
+  #list { flex: 1; overflow-y: auto; padding: 0 8px 8px; }
+  .client {
+    display: flex; align-items: center; gap: 8px;
+    padding: 9px 8px; border-radius: 6px; cursor: pointer;
+    border-bottom: 1px solid #e4ebe4; font-size: 13px;
+  }
+  .client:hover { background: #eef4ee; }
+  .client .dot {
+    width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0;
+  }
+  .client .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .client .num { color: #888; font-size: 11px; }
+  .client .del {
+    border: none; background: none; color: #c62828; cursor: pointer;
+    font-size: 14px; padding: 0 4px;
+  }
+  #empty { padding: 20px; text-align: center; color: #999; font-size: 13px; }
+  #map { flex: 1; }
+  #status {
+    position: absolute; bottom: 16px; left: 316px; z-index: 1000;
+    background: #fff; padding: 8px 14px; border-radius: 6px;
+    box-shadow: 0 2px 8px rgba(0,0,0,.2); font-size: 13px; display: none;
+  }
+  .leaflet-popup-content { font-size: 13px; }
+  .leaflet-popup-content b { display: block; margin-bottom: 4px; }
+  .popup-del { color: #c62828; cursor: pointer; font-size: 12px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <aside id="sidebar">
+    <header>
+      <h1>🌿 Lawn Care Clients</h1>
+      <p>Click the map to add a client pin</p>
+    </header>
+    <div id="searchWrap">
+      <input id="search" type="text" placeholder="Search clients…" />
+    </div>
+    <div id="controls">
+      <button id="optimizeBtn" title="Reorder list by nearest route">🚚 Optimize route</button>
+      <button id="clearBtn">Clear all</button>
+    </div>
+    <div id="list"></div>
+  </aside>
+  <div id="map"></div>
+  <div id="status"></div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+(() => {
+  'use strict';
+
+  // ---------- constants ----------
+  const STORAGE_KEY = 'lawnClients.v2';
+  const PALETTE = ['#2e7d32', '#1565c0', '#ef6c00', '#6a1b9a', '#00838f', '#ad1457', '#558b2f', '#4527a0'];
+  const DEFAULT_CENTER = [39.8, -98.6];
+  const DEFAULT_ZOOM = 4;
+
+  // ---------- state ----------
+  let clients = loadClients();
+  const markers = new Map(); // id -> L.Marker
+  let colorIndex = 0;
+  let activeFilter = '';
+
+  // ---------- map setup ----------
+  const map = L.map('map').setView(DEFAULT_CENTER, DEFAULT_ZOOM);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+  }).addTo(map);
+
+  // ---------- storage ----------
+  function loadClients() {
+    try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; }
+    catch { return []; }
+  }
+  function saveClients() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(clients));
+  }
+
+  // ---------- marker helpers ----------
+  function makeIcon(color) {
+    return L.divIcon({
+      className: '',
+      html: `<div style="width:22px;height:22px;border-radius:50%;background:${color};
+             border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4);"></div>`,
+      iconSize: [22, 22],
+      iconAnchor: [11, 11]
+    });
+  }
+
+  function addMarkerToMap(client) {
+    const marker = L.marker([client.lat, client.lng], {
+      icon: makeIcon(client.color)
+    }).addTo(map);
+    marker.bindPopup(renderPopup(client));
+    marker.on('popupopen', () => {
+      const el = marker.getPopup().getElement();
+      if (!el) return;
+      const del = el.querySelector('.popup-del');
+      if (del) del.onclick = () => removeClient(client.id);
+    });
+    markers.set(client.id, marker);
+    return marker;
+  }
+
+  function renderPopup(c) {
+    return `<b>${escapeHtml(c.name)}</b>
+            <span style="color:#666;font-size:11px;">${c.lat.toFixed(5)}, ${c.lng.toFixed(5)}</span><br>
+            <span class="popup-del">Delete this client</span>`;
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, ch =>
+      ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[ch]));
+  }
+
+  // ---------- add / remove ----------
+  function addClient(lat, lng, name) {
+    const id = 'c' + Date.now() + Math.random().toString(36).slice(2, 7);
+    const color = PALETTE[colorIndex++ % PALETTE.length];
+    const client = { id, lat, lng, name, color };
+    clients.push(client);
+    saveClients();
+    addMarkerToMap(client);
+    renderList();
+  }
+
+  function removeClient(id) {
+    const idx = clients.findIndex(c => c.id === id);
+    if (idx === -1) return;
+    clients.splice(idx, 1);
+    const m = markers.get(id);
+    if (m) { map.removeLayer(m); markers.delete(id); }
+    saveClients();
+    renderList();
+  }
+
+  // ---------- list rendering ----------
+  function renderList() {
+    const list = document.getElementById('list');
+    const q = activeFilter.trim().toLowerCase();
+    const filtered = clients.filter(c => !q || c.name.toLowerCase().includes(q));
+
+    if (filtered.length === 0) {
+      list.innerHTML = `<div id="empty">${clients.length ? 'No matching clients.' : 'No clients yet.<br>Click the map to add one.'}</div>`;
+      return;
+    }
+
+    list.innerHTML = '';
+    filtered.forEach((c, i) => {
+      const row = document.createElement('div');
+      row.className = 'client';
+      row.innerHTML = `
+        <span class="dot" style="background:${c.color}"></span>
+        <span class="name">${escapeHtml(c.name)}</span>
+        <span class="num">${i + 1}</span>
+        <button class="del" title="Delete">✕</button>`;
+      row.querySelector('.name').onclick = () => focusClient(c.id);
+      row.querySelector('.dot').onclick = () => focusClient(c.id);
+      row.querySelector('.del').onclick = (e) => {
+        e.stopPropagation();
+        if (confirm(`Delete "${c.name}"?`)) removeClient(c.id);
+      };
+      list.appendChild(row);
+    });
+  }
+
+  function focusClient(id) {
+    const c = clients.find(x => x.id === id);
+    if (!c) return;
+    map.setView([c.lat, c.lng], 15);
+    const m = markers.get(id);
+    if (m) m.openPopup();
+  }
+
+  // ---------- optimize route (nearest neighbor) ----------
+  function optimizeRoute() {
+    if (clients.length < 3) {
+      showStatus('Need at least 3 clients to optimize a route.');
+      return;
+    }
+    // Start from the client nearest the top of the current list
+    const remaining = clients.slice(1);
+    const ordered = [clients[0]];
+
+    while (remaining.length) {
+      const last = ordered[ordered.length - 1];
+      let bestIdx = 0, bestDist = Infinity;
+      for (let i = 0; i < remaining.length; i++) {
+        const d = haversine(last, remaining[i]);
+        if (d < bestDist) { bestDist = d; bestIdx = i; }
+      }
+      ordered.push(remaining.splice(bestIdx, 1)[0]);
+    }
+
+    clients = ordered;
+    saveClients();
+    renderList();
+    drawRouteLine(ordered);
+    const total = routeDistanceKm(ordered);
+    showStatus(`Optimized ${ordered.length} stops · approx. ${total.toFixed(1)} km total`);
+  }
+
+  function haversine(a, b) {
+    const R = 6371;
+    const toRad = d => d * Math.PI / 180;
+    const dLat = toRad(b.lat - a.lat);
+    const dLng = toRad(b.lng - a.lng);
+    const s = Math.sin(dLat/2)**2 +
+              Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng/2)**2;
+    return 2 * R * Math.asin(Math.sqrt(s));
+  }
+
+  function routeDistanceKm(route) {
+    let sum = 0;
+    for (let i = 1; i < route.length; i++) sum += haversine(route[i-1], route[i]);
+    return sum;
+  }
+
+  let routeLine = null;
+  function drawRouteLine(route) {
+    if (routeLine) { map.removeLayer(routeLine); routeLine = null; }
+    if (route.length < 2) return;
+    routeLine = L.polyline(route.map(c => [c.lat, c.lng]), {
+      color: '#1565c0', weight: 4, opacity: 0.7, dashArray: '8 6'
+    }).addTo(map);
+    map.fitBounds(routeLine.getBounds(), { padding: [40, 40] });
+  }
+
+  // ---------- status toast ----------
+  let statusTimer = null;
+  function showStatus(msg, ms = 3500) {
+    const el = document.getElementById('status');
+    el.textContent = msg;
+    el.style.display = 'block';
+    clearTimeout(statusTimer);
+    statusTimer = setTimeout(() => { el.style.display = 'none'; }, ms);
+  }
+
+  // ---------- events ----------
+  map.on('click', (e) => {
+    const name = prompt('Client name:', 'New Client');
+    if (!name || !name.trim()) return;
+    addClient(e.latlng.lat, e.latlng.lng, name.trim());
+  });
+
+  document.getElementById('search').addEventListener('input', (e) => {
+    activeFilter = e.target.value;
+    renderList();
+  });
+
+  document.getElementById('optimizeBtn').addEventListener('click', optimizeRoute);
+
+  document.getElementById('clearBtn').addEventListener('click', () => {
+    if (!clients.length) return;
+    if (!confirm(`Delete all ${clients.length} clients?`)) return;
+    clients = [];
+    markers.forEach(m => map.removeLayer(m));
+    markers.clear();
+    if (routeLine) { map.removeLayer(routeLine); routeLine = null; }
+    saveClients();
+    renderList();
+    showStatus('All clients cleared.');
+  });
+
+  // ---------- initial render ----------
+  clients.forEach(addMarkerToMap);
+  renderList();
+  if (clients.length) {
+    const bounds = L.latLngBounds(clients.map(c => [c.lat, c.lng]));
+    map.fitBounds(bounds, { padding: [50, 50] });
+  }
+})();
+</script>
+</body>
+</html>
