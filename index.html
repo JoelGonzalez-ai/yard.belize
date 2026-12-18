@@ -1,0 +1,1221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#2b5a3c">
+<title>TurfCycle 28</title>
+<link href="https://cdn.jsdelivr.net/npm/mapbox-gl@3/dist/mapbox-gl.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/mapbox-gl@3/dist/mapbox-gl.js"></script>
+<style>
+:root{
+  --bg:#f6f5f1; --surface:#fff; --surface-soft:#f0efe9;
+  --text:#1e241e; --text-muted:#6f746b;
+  --accent:#2b5a3c; --accent-hover:#22492f; --accent-light:#e4ede5; --accent-mid:#b8d0bc;
+  --warm:#d95d2a; --warm-hover:#c04d1e; --warm-light:#fce9e1;
+  --danger:#b63527; --blue:#3a6fd8; --ok:#2b5a3c;
+  --line:rgba(30,36,30,.09);
+  --line-strong:rgba(30,36,30,.16);
+  --shadow-sm:0 1px 3px rgba(30,36,30,.04);
+  --shadow-md:0 4px 16px rgba(30,36,30,.06);
+  --shadow-lg:0 12px 40px rgba(30,36,30,.12);
+  --radius:10px; --radius-sm:6px;
+  --font-sans:"Inter","Segoe UI","Helvetica Neue",Arial,sans-serif;
+  --font-mono:"SF Mono","Cascadia Code","Fira Code",ui-monospace,monospace;
+}
+*{box-sizing:border-box}
+html{background:#e6e5df;-webkit-text-size-adjust:100%}
+body{margin:0;color:var(--text);background:var(--bg);font-family:var(--font-sans);font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--warm);outline-offset:2px;border-radius:4px}
+.app{width:100%;max-width:820px;min-height:100vh;margin:0 auto;background:var(--bg);box-shadow:0 0 60px rgba(30,36,30,.08);display:flex;flex-direction:column}
+.topbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 20px;background:rgba(246,245,241,.94);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.brand-mark{width:34px;height:34px;border-radius:8px;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;letter-spacing:-.03em;flex:none}
+.brand-text{min-width:0}
+.brand-text h1{margin:0;font-size:16px;font-weight:800;letter-spacing:-.02em;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brand-text .eyebrow{margin:1px 0 0;font-size:10px;color:var(--text-muted);letter-spacing:.06em;text-transform:uppercase;font-family:var(--font-mono)}
+.header-actions{display:flex;gap:6px;flex:none}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;padding:7px 14px;border:1px solid var(--line);border-radius:var(--radius-sm);color:var(--text);background:var(--surface);font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;transition:all .15s;text-decoration:none}
+.btn:hover{background:var(--accent-light);color:var(--accent);border-color:var(--accent-mid)}
+.btn.primary{min-height:44px;padding:11px 18px;border-color:var(--accent);color:#fff;background:var(--accent);font-weight:700;font-size:12px;letter-spacing:.06em;box-shadow:0 2px 8px rgba(43,90,60,.2)}
+.btn.primary:hover{background:var(--accent-hover);color:#fff}
+.btn.warm{min-height:44px;padding:11px 18px;border-color:var(--warm);color:#fff;background:var(--warm);font-weight:700;font-size:12px;letter-spacing:.06em;box-shadow:0 2px 8px rgba(217,93,42,.2)}
+.btn.warm:hover{background:var(--warm-hover);color:#fff}
+.btn.danger{color:var(--danger);border-color:rgba(182,53,39,.3)}
+.btn.danger:hover{background:rgba(182,53,39,.08);border-color:var(--danger);color:var(--danger)}
+.btn.ghost{border-color:transparent;background:transparent}
+.btn.ghost:hover{background:var(--accent-light)}
+.btn.sm{min-height:30px;padding:5px 10px;font-size:10px}
+.btn.block{width:100%}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.content{padding:20px 20px 120px;flex:1;animation:fadeUp .25s ease both}
+@keyframes fadeUp{from{transform:translateY(8px);opacity:0}to{transform:translateY(0);opacity:1}}
+.section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+h2{margin:0;font-size:20px;font-weight:800;letter-spacing:-.03em}
+h3{margin:0;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--text-muted)}
+.month-actions{display:flex;gap:6px}
+.square-btn{display:inline-flex;width:36px;height:36px;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--surface);color:var(--text);font-size:16px;transition:all .15s;box-shadow:var(--shadow-sm)}
+.square-btn:hover{background:var(--accent-light);border-color:var(--accent-mid)}
+.calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));background:var(--surface);border-radius:var(--radius);box-shadow:var(--shadow-md);border:1px solid var(--line-strong);overflow:hidden}
+.weekday{padding:10px 2px;color:var(--text-muted);background:var(--surface-soft);font-family:var(--font-mono);font-size:9px;font-weight:600;text-align:center;letter-spacing:.08em;border-right:1px solid var(--line);border-bottom:1px solid var(--line-strong)}
+.weekday:nth-child(7n){border-right:0}
+.day{position:relative;min-width:0;height:62px;padding:6px;border:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line);border-radius:0;color:var(--text);background:transparent;font-family:var(--font-mono);font-size:11px;text-align:left;transition:background .15s}
+.day:nth-child(7n){border-right:0}
+.day:nth-last-child(-n+7){border-bottom:0}
+.day:hover:not(.selected){background:var(--surface-soft)}
+.day.outside{color:#b8bab2;background:rgba(240,239,233,.5)}
+.day.selected{background:var(--accent);color:#fff;z-index:1;box-shadow:inset 0 0 0 2px var(--accent)}
+.day.today:not(.selected) .day-number{color:var(--warm);font-weight:800}
+.day-number{font-weight:600}
+.dots{display:flex;flex-wrap:wrap;gap:3px;margin-top:7px}
+.dot{width:5px;height:5px;border-radius:50%;background:var(--warm)}
+.dot.done{background:var(--accent-mid)}
+.job-count{margin-top:7px;font-size:8px;font-weight:800;letter-spacing:.04em}
+.route-panel{margin-top:20px;padding:16px;background:var(--surface-soft);border-radius:var(--radius);border:1px solid var(--line)}
+.route-title{color:var(--text-muted)}
+.count-chip{flex:none;padding:3px 9px;border:1px solid var(--line);border-radius:20px;background:var(--surface);font-family:var(--font-mono);font-size:10px;font-weight:600}
+.stack{display:grid;gap:10px}
+.card{border:1px solid var(--line);border-left:3px solid var(--warm);border-radius:var(--radius-sm);background:var(--surface);box-shadow:var(--shadow-sm);padding:14px;transition:box-shadow .15s}
+.card:hover{box-shadow:var(--shadow-md)}
+.card.done,.card.paused{border-left-color:var(--accent-mid);opacity:.72}
+.card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.card-name{margin:0;font-size:15px;font-weight:700;line-height:1.2}
+.card-meta{margin:5px 0 0;color:var(--text-muted);font-family:var(--font-mono);font-size:11px;line-height:1.5}
+.right-meta{flex:none;text-align:right}
+.right-meta .eyebrow{font-size:9px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.06em;font-family:var(--font-mono);display:block}
+.right-meta strong{display:block;margin-top:3px;color:var(--accent);font-size:12px}
+.price{color:var(--warm)!important;font-family:var(--font-mono)}
+.card-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+.card-actions .btn{flex:1;min-width:72px;font-size:10px}
+.card-actions .wide{flex-basis:100%}
+.empty{margin:0;padding:24px 16px;border:1px dashed var(--line);border-radius:var(--radius-sm);background:rgba(255,255,255,.5);color:var(--text-muted);font-family:var(--font-mono);font-size:11px;text-align:center}
+.bottom-bar{position:fixed;bottom:0;left:50%;z-index:20;display:flex;width:100%;max-width:820px;gap:10px;padding:14px 20px calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:linear-gradient(transparent,var(--bg) 20%);pointer-events:none}
+.bottom-bar>*{pointer-events:auto}
+.bottom-bar .btn.primary{flex:1}
+.menu-button{display:flex;width:48px;height:48px;align-items:center;justify-content:center;border:1px solid var(--accent);border-radius:var(--radius-sm);background:var(--surface);transition:background .15s}
+.menu-button:hover{background:var(--accent-light)}
+.hamburger{display:grid;width:20px;gap:4px}
+.hamburger i{display:block;height:2px;border-radius:2px;background:var(--accent)}
+.menu-card{display:grid;width:100%;grid-template-columns:58px minmax(0,1fr) 32px;align-items:stretch;padding:0;border:1px solid var(--line);border-radius:var(--radius-sm);color:var(--text);background:var(--surface);box-shadow:var(--shadow-sm);text-align:left;transition:all .15s;overflow:hidden}
+.menu-card:hover{background:var(--accent-light);border-color:var(--accent-mid);transform:translateX(2px)}
+.menu-icon{display:flex;align-items:center;justify-content:center;color:#fff;background:var(--accent);font-size:20px;font-weight:800}
+.menu-copy{padding:15px 14px}
+.menu-copy strong{display:block;font-size:14px;font-weight:700}
+.menu-copy span{display:block;margin-top:4px;color:var(--text-muted);font-family:var(--font-mono);font-size:10px;line-height:1.5}
+.menu-arrow{display:flex;align-items:center;color:var(--text-muted);font-size:18px}
+.search{width:100%;min-height:44px;padding:10px 14px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--surface);font-size:13px;transition:border-color .15s,box-shadow .15s}
+.search:focus{border-color:var(--accent-mid);box-shadow:0 0 0 3px rgba(43,90,60,.08)}
+.filters{display:flex;gap:5px;margin:10px 0 16px}
+.filter-btn{flex:1;padding:9px 6px;border:1px solid var(--line);border-radius:var(--radius-sm);color:var(--text-muted);background:var(--surface);font-family:var(--font-mono);font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;transition:all .15s}
+.filter-btn:hover{background:var(--accent-light)}
+.filter-btn.active{border-color:var(--accent);color:#fff;background:var(--accent)}
+.finance-hero{padding:22px;border-radius:var(--radius);color:#fff;background:linear-gradient(135deg,var(--text) 0%,#2e3a2e 100%);box-shadow:var(--shadow-md)}
+.finance-hero .eyebrow{color:rgba(255,255,255,.55);font-size:10px;text-transform:uppercase;letter-spacing:.08em;font-family:var(--font-mono);margin:0}
+.revenue{margin:6px 0 18px;font-size:38px;font-weight:800;letter-spacing:-.04em}
+.finance-stats{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding-top:14px;border-top:1px solid rgba(255,255,255,.15)}
+.finance-stats span{display:block;color:rgba(255,255,255,.55);font-family:var(--font-mono);font-size:9px;text-transform:uppercase;letter-spacing:.06em}
+.finance-stats strong{display:block;margin-top:4px;font-size:18px;font-weight:700}
+.ledger{margin-top:22px}
+.ledger-row{display:flex;justify-content:space-between;gap:12px;padding:12px 14px;border:1px solid var(--line);border-bottom:0;background:var(--surface);font-family:var(--font-mono);font-size:11px}
+.ledger-row:first-child{border-radius:var(--radius-sm) var(--radius-sm) 0 0}
+.ledger-row:last-child{border-bottom:1px solid var(--line);border-radius:0 0 var(--radius-sm) var(--radius-sm)}
+.ledger-row strong{color:var(--accent)}
+.map-shell{position:relative;height:460px;min-height:460px;overflow:hidden;border-radius:var(--radius);border:1px solid var(--line-strong);background:#e5e8e2;box-shadow:var(--shadow-md)}
+#map{position:absolute;inset:0;width:100%;height:100%;z-index:1}
+.map-loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--text-muted);font-family:var(--font-mono);font-size:12px;z-index:0;pointer-events:none}
+.map-error{position:absolute;inset:0;display:flex;align-items:flex-start;justify-content:center;padding:20px;overflow-y:auto;background:var(--surface);z-index:600}
+.map-error-inner{width:100%;max-width:520px;padding:20px}
+.map-error-heading{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:800;color:var(--danger);margin-bottom:10px}
+.map-error-detail{font-size:13px;line-height:1.55;color:var(--text);margin-bottom:16px}
+.map-error-checks{display:grid;gap:4px;margin-bottom:16px;padding:12px;background:var(--surface-soft);border-radius:var(--radius-sm);font-family:var(--font-mono);font-size:11px}
+.map-error-check{display:grid;grid-template-columns:20px 110px 1fr;gap:8px;align-items:baseline}
+.map-error-check-icon{font-weight:800}
+.map-error-check.ok .map-error-check-icon{color:var(--ok)}
+.map-error-check.fail .map-error-check-icon{color:var(--danger)}
+.map-error-check-label{color:var(--text-muted)}
+.map-error-check-value{overflow-wrap:anywhere;color:var(--text)}
+.map-error-actions{display:flex;gap:8px;flex-wrap:wrap}
+.map-overlay{position:absolute;z-index:500;pointer-events:none}
+.map-overlay>*{pointer-events:auto}
+.map-banner{left:0;right:0;top:0;padding:10px 14px;color:#fff;background:var(--warm);font-family:var(--font-mono);font-size:10px;font-weight:600;text-transform:uppercase;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.map-banner button{background:rgba(255,255,255,.2);border:0;color:#fff;padding:4px 10px;border-radius:4px;font-family:var(--font-mono);font-size:10px;font-weight:700;cursor:pointer}
+.map-banner button:hover{background:rgba(255,255,255,.35)}
+.map-style-btn{right:12px;top:12px}
+.map-legend{left:12px;bottom:12px;padding:8px 12px;background:rgba(255,255,255,.94);border-radius:var(--radius-sm);box-shadow:var(--shadow-sm);font-family:var(--font-mono);font-size:10px;color:var(--text-muted);line-height:1.6;pointer-events:none;max-width:60%}
+.map-legend b{color:var(--text)}
+.mapboxgl-map{font-family:var(--font-sans)}
+.tc-pin{position:relative;width:30px;height:40px;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;filter:drop-shadow(0 2px 4px rgba(0,0,0,.25))}
+.tc-pin-circle{position:absolute;top:0;left:0;width:30px;height:30px;border-radius:50%;background:var(--warm);border:2px solid #fff;display:flex;align-items:center;justify-content:center;font-family:var(--font-mono);font-weight:800;font-size:11px;color:#fff;z-index:2}
+.tc-pin::after{content:'';position:absolute;top:29px;left:50%;transform:translateX(-50%);width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-top:11px solid var(--warm);z-index:1}
+.tc-pin.highlight .tc-pin-circle{background:var(--blue)}
+.tc-pin.highlight::after{border-top-color:var(--blue)}
+.map-list{margin-top:16px}
+.map-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;padding:12px;border-left:3px solid var(--accent);border-radius:var(--radius-sm);background:var(--surface);box-shadow:var(--shadow-sm)}
+.map-row.unpinned{border-left-color:var(--warm)}
+.map-row>div:first-child{min-width:0}
+.map-actions{display:flex;flex:none;gap:5px}
+.map-actions .btn{font-size:10px;min-height:34px;padding:7px 12px}
+.link-box{margin-top:12px;padding:10px 12px;border:1px dashed var(--line);border-radius:var(--radius-sm);background:var(--surface-soft)}
+.fake-link{overflow-wrap:anywhere;color:var(--text-muted);font-family:var(--font-mono);font-size:10px}
+.field-grid{display:grid;gap:10px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.field-grid.two{grid-template-columns:1fr 1fr}
+label.field{display:block}
+.field>span{display:block;margin-bottom:5px;color:var(--text-muted);font-family:var(--font-mono);font-size:9px;font-weight:600;letter-spacing:.06em;text-transform:uppercase}
+.field input,.field textarea,.field select{width:100%;min-height:42px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--radius-sm);color:var(--text);background:var(--surface);font-size:13px;transition:border-color .15s,box-shadow .15s}
+.field input:focus,.field textarea:focus,.field select:focus{border-color:var(--accent-mid);box-shadow:0 0 0 3px rgba(43,90,60,.08)}
+.field textarea{min-height:72px;resize:vertical}
+.modal-backdrop{position:fixed;inset:0;z-index:60;display:flex;align-items:flex-end;justify-content:center;background:rgba(30,36,30,.55);backdrop-filter:blur(4px);animation:fadeIn .15s ease both}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.modal{width:100%;max-width:560px;max-height:90vh;overflow-y:auto;padding:20px 20px calc(28px + env(safe-area-inset-bottom));border-radius:var(--radius) var(--radius) 0 0;background:var(--bg);box-shadow:0 -12px 40px rgba(0,0,0,.15);animation:slideUp .25s ease both}
+@keyframes slideUp{from{transform:translateY(24px);opacity:0}to{transform:translateY(0);opacity:1}}
+.modal-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
+.form-stack{display:grid;gap:12px}
+.projection{padding:16px;border-radius:var(--radius-sm);color:#fff;background:var(--text)}
+.projection .eyebrow{color:rgba(255,255,255,.5);font-size:9px;text-transform:uppercase;letter-spacing:.06em;font-family:var(--font-mono);margin:0}
+.projection-dates{display:flex;align-items:center;justify-content:space-between;gap:4px;margin-top:10px;text-align:center}
+.projection-dates strong{display:block;font-size:16px;font-weight:700}
+.projection-dates span{color:rgba(255,255,255,.5);font-family:var(--font-mono);font-size:9px;text-transform:uppercase}
+.video-box{padding:12px;border:1px dashed var(--line);border-radius:var(--radius-sm);background:var(--surface)}
+.video-box input{width:100%;margin-top:8px;font-size:11px}
+.video-preview{display:block;width:100%;max-height:200px;margin-top:10px;border-radius:var(--radius-sm);background:var(--text)}
+.toast{position:fixed;left:50%;bottom:90px;z-index:100;width:calc(100% - 32px);max-width:460px;padding:12px 16px;transform:translateX(-50%);border-left:3px solid var(--warm);border-radius:var(--radius-sm);color:#fff;background:var(--text);box-shadow:0 8px 24px rgba(0,0,0,.2);font-family:var(--font-mono);font-size:11px;animation:fadeUp .2s ease both}
+.portal-preview{padding:18px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--surface)}
+.portal-preview .big-date{margin:14px 0;padding:18px;border-radius:var(--radius-sm);color:#fff;background:var(--accent)}
+.portal-preview .big-date strong{display:block;margin-top:4px;font-size:24px;font-weight:800;letter-spacing:-.03em}
+.hidden{display:none!important}
+.auth-screen{display:flex;align-items:center;justify-content:center;min-height:100vh;padding:24px}
+.auth-card{width:100%;max-width:380px;padding:32px 28px;border-radius:var(--radius);background:var(--surface);box-shadow:var(--shadow-lg);text-align:center}
+.auth-card .brand-mark{width:48px;height:48px;font-size:18px;margin:0 auto 16px}
+.auth-card h1{margin:0 0 6px;font-size:22px;font-weight:800;letter-spacing:-.03em}
+.auth-card p{margin:0 0 20px;color:var(--text-muted);font-size:12px}
+.auth-card input{width:100%;min-height:46px;padding:10px 14px;border:1px solid var(--line);border-radius:var(--radius-sm);text-align:center;font-size:16px;letter-spacing:.1em;font-family:var(--font-mono)}
+.auth-card .btn{margin-top:12px;width:100%}
+.auth-error{color:var(--danger);font-size:11px;margin-top:10px;min-height:16px}
+.portal-shell{max-width:560px;margin:0 auto;padding:32px 20px;min-height:100vh}
+.portal-hero{padding:28px 24px;border-radius:var(--radius);color:#fff;background:linear-gradient(135deg,var(--accent) 0%,var(--accent-hover) 100%);box-shadow:var(--shadow-lg);text-align:center}
+.portal-hero .brand-mark{margin:0 auto 14px;background:rgba(255,255,255,.15)}
+.portal-hero h1{margin:0;font-size:24px;font-weight:800;letter-spacing:-.03em}
+.portal-hero p{margin:6px 0 0;color:rgba(255,255,255,.75);font-size:12px}
+.portal-body{margin-top:20px;padding:20px;border-radius:var(--radius);background:var(--surface);box-shadow:var(--shadow-md)}
+.portal-row{display:flex;justify-content:space-between;gap:16px;padding:14px 0;border-bottom:1px solid var(--line)}
+.portal-row:last-child{border-bottom:0}
+.portal-row .lbl{color:var(--text-muted);font-family:var(--font-mono);font-size:10px;text-transform:uppercase;letter-spacing:.06em}
+.portal-row .val{font-weight:700;font-size:14px}
+.portal-off{text-align:center;padding:60px 20px}
+.portal-off h1{font-size:20px;margin:0 0 8px}
+.portal-off p{color:var(--text-muted);margin:0}
+@media print{
+  .topbar,.bottom-bar,.demo-strip,.header-actions,.card-actions,.btn,.menu-button,.square-btn{display:none!important}
+  body,html{background:#fff}
+  .app{box-shadow:none;max-width:none}
+  .content{padding:0}
+  .card{break-inside:avoid;box-shadow:none;border:1px solid #ccc}
+}
+@media (min-width:640px){
+  .content{padding:24px 28px 125px}
+  .day{height:72px;padding:8px}
+  .topbar{padding-left:28px;padding-right:28px}
+  .bottom-bar{padding-left:28px;padding-right:28px}
+  .menu-card{grid-template-columns:64px minmax(0,1fr) 40px}
+  .map-shell{height:540px;min-height:540px}
+  .modal{border-radius:var(--radius);margin-bottom:20px}
+  .modal-backdrop{align-items:center;padding:20px}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+}
+.eyebrow{margin:0;color:var(--text-muted);font-size:10px;line-height:1;letter-spacing:.08em;text-transform:uppercase;font-family:var(--font-mono)}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<div id="modal-root"></div>
+<div id="toast-root" aria-live="polite"></div>
+
+<script>
+(() => {
+  "use strict";
+
+  const MAPBOX_ACCESS_TOKEN = "pk.eyJ1IjoieWFyZGJlbGl6ZSIsImEiOiJjbXhvdHF3OGEwNHdrMnhvcXR4dWJuYmlnIn0.P71tbq5417hMCU2-Z-CwrA";
+
+  const CYCLE_DAYS = 28;
+  const DAY = 86400000;
+  const STORAGE_KEY = "turfcycle28.v2";
+  const SCHEMA_VERSION = 2;
+  const root = document.getElementById("root");
+  const modalRoot = document.getElementById("modal-root");
+  const toastRoot = document.getElementById("toast-root");
+  const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+
+  const pad = n => String(n).padStart(2, "0");
+  const keyOf = date => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  const fromKey = key => { const [y, m, d] = key.split("-").map(Number); return new Date(y, m - 1, d); };
+  const addDays = (date, n) => { const d = new Date(date); d.setDate(d.getDate() + n); return d; };
+  const startMonth = date => new Date(date.getFullYear(), date.getMonth(), 1);
+  const todayKey = () => keyOf(new Date());
+  const esc = value => String(value ?? "").replace(/[&<>'"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" }[c]));
+  const formatDate = (key, options = { month: "short", day: "2-digit" }) => fromKey(key).toLocaleDateString("en-US", options);
+  const uid = () => {
+    const bytes = new Uint8Array(8);
+    (crypto || window.msCrypto).getRandomValues(bytes);
+    return Array.from(bytes, b => b.toString(36).padStart(2, "0")).join("").slice(0, 12);
+  };
+  const hashPasscode = async (code) => {
+    const enc = new TextEncoder().encode("tc28:" + code);
+    const buf = await crypto.subtle.digest("SHA-256", enc);
+    return Array.from(new Uint8Array(buf), b => b.toString(16).padStart(2, "0")).join("");
+  };
+
+  const initialClients = () => {
+    const now = new Date();
+    return [
+      { id: "rivera", name: "Rivera Residence", address: "184 Cedar Avenue, San Francisco, CA", phone: "(555) 014-2081", notes: "Gate code 1840. Trim along the back fence.", price: 55, start: keyOf(now), active: true, portal: true, token: "rivera-demo-token-1", lat: 37.7749, lng: -122.4194, video: null },
+      { id: "cedar", name: "Cedar Court", address: "72 Meadow Lane, San Francisco, CA", phone: "(555) 014-8830", notes: "Keep clippings off the stone path.", price: 45, start: keyOf(addDays(now, 2)), active: true, portal: true, token: "cedar-demo-token-2", lat: 37.7849, lng: -122.4094, video: null },
+      { id: "moss", name: "Moss & Stone Office", address: "910 Industrial Road, San Francisco, CA", phone: "(555) 014-6102", notes: "Service the front beds before 10 AM.", price: 85, start: keyOf(addDays(now, 6)), active: true, portal: false, token: "moss-demo-token-3", lat: null, lng: null, video: null },
+      { id: "willow", name: "Willow Duplex", address: "305 Willow Street, San Francisco, CA", phone: "(555) 014-7719", notes: "Both front yards included.", price: 65, start: keyOf(addDays(now, -4)), active: false, portal: false, token: "willow-demo-token-4", lat: 37.7649, lng: -122.4294, video: null }
+    ];
+  };
+
+  const defaultState = () => ({
+    version: SCHEMA_VERSION,
+    clients: initialClients(),
+    completed: [`rivera|${keyOf(addDays(new Date(), -CYCLE_DAYS))}`],
+    team: { enabled: true, name: "Greenway Route Crew", token: "crew-demo-token" },
+    settings: { passcodeHash: null, businessName: "TurfCycle 28", mapStyle: "streets" }
+  });
+
+  let state = null;
+
+  const repo = {
+    load() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return defaultState();
+        const parsed = JSON.parse(raw);
+        if (parsed.version !== SCHEMA_VERSION) return defaultState();
+        parsed.clients = (parsed.clients || []).map(c => ({
+          ...c,
+          lat: typeof c.lat === "number" ? c.lat : null,
+          lng: typeof c.lng === "number" ? c.lng : null
+        }));
+        return {
+          version: SCHEMA_VERSION,
+          clients: parsed.clients,
+          completed: Array.isArray(parsed.completed) ? parsed.completed : [],
+          team: parsed.team || defaultState().team,
+          settings: { passcodeHash: null, businessName: "TurfCycle 28", mapStyle: "streets", ...(parsed.settings || {}) }
+        };
+      } catch (e) { return defaultState(); }
+    },
+    save() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { if (e.name === "QuotaExceededError") toast("Storage full"); } },
+    exportJSON() { return JSON.stringify(state, null, 2); },
+    importJSON(text) {
+      try {
+        const parsed = JSON.parse(text);
+        if (!parsed || !Array.isArray(parsed.clients)) throw new Error("Invalid file");
+        state = {
+          version: SCHEMA_VERSION,
+          clients: parsed.clients.map(c => ({ ...c, lat: typeof c.lat === "number" ? c.lat : null, lng: typeof c.lng === "number" ? c.lng : null })),
+          completed: Array.isArray(parsed.completed) ? parsed.completed : [],
+          team: parsed.team || state.team,
+          settings: { ...state.settings, ...(parsed.settings || {}) }
+        };
+        this.save(); return true;
+      } catch (e) { toast("Import failed: " + e.message); return false; }
+    },
+    reset() { localStorage.removeItem(STORAGE_KEY); state = defaultState(); this.save(); }
+  };
+
+  const routes = {
+    "": () => renderSchedule(), "schedule": () => renderSchedule(), "menu": () => renderMenu(),
+    "clients": () => renderClients(), "finance": () => renderFinance(), "map": () => renderMap(),
+    "portal": () => renderPortal(), "team": () => renderTeam(), "settings": () => renderSettings()
+  };
+  function parseHash() {
+    const hash = location.hash.replace(/^#\/?/, "");
+    const parts = hash.split("/").filter(Boolean);
+    return { path: parts[0] || "schedule", param: parts[1] || null };
+  }
+  function navigate(path) {
+    if (location.hash === `#/${path}`) handleRoute();
+    else location.hash = `#/${path}`;
+  }
+
+  let ui = {
+    month: startMonth(new Date()),
+    selected: todayKey(),
+    rosterFilter: "all",
+    rosterQuery: "",
+    financeScope: "month",
+    pinningId: null,
+    highlightedPin: null,
+    modal: null
+  };
+
+  function nextOccurrence(client) {
+    const today = fromKey(todayKey());
+    let date = fromKey(client.start);
+    while (date < today) date = addDays(date, CYCLE_DAYS);
+    return keyOf(date);
+  }
+  function jobsFor(key) {
+    return state.clients.filter(c => c.active).map(client => {
+      const start = fromKey(client.start);
+      const date = fromKey(key);
+      const diff = Math.round((date - start) / DAY);
+      if (diff < 0 || diff % CYCLE_DAYS !== 0) return null;
+      return { client, date: key, cycle: Math.floor(diff / CYCLE_DAYS) + 1, done: state.completed.includes(`${client.id}|${key}`) };
+    }).filter(Boolean);
+  }
+
+  let toastTimer;
+  function toast(message) {
+    clearTimeout(toastTimer);
+    toastRoot.innerHTML = `<div class="toast">${esc(message)}</div>`;
+    toastTimer = setTimeout(() => { toastRoot.innerHTML = ""; }, 2600);
+  }
+
+  function confirmDialog(title, message) {
+    return new Promise(resolve => {
+      modalRoot.innerHTML = `<div class="modal-backdrop" data-confirm-backdrop><section class="modal" role="alertdialog" aria-modal="true"><div class="modal-head"><h2>${esc(title)}</h2></div><p style="margin:0 0 20px;color:var(--text-muted);font-size:13px">${esc(message)}</p><div style="display:flex;gap:8px"><button class="btn" style="flex:1" data-confirm-cancel>Cancel</button><button class="btn danger" style="flex:1" data-confirm-ok>Confirm</button></div></section></div>`;
+      const cleanup = (val) => { modalRoot.innerHTML = ""; document.removeEventListener("click", onDocClick); resolve(val); };
+      const onDocClick = (e) => {
+        if (e.target.closest("[data-confirm-ok]")) cleanup(true);
+        else if (e.target.closest("[data-confirm-cancel]") || e.target.matches("[data-confirm-backdrop]")) cleanup(false);
+      };
+      document.addEventListener("click", onDocClick);
+    });
+  }
+
+  function header(kicker, title, backTarget = null, extraActions = "") {
+    return `<header class="topbar">
+      <div class="brand"><div class="brand-mark">TC</div>
+        <div class="brand-text"><h1>${esc(title)}</h1><p class="eyebrow">${esc(kicker)}</p></div></div>
+      <div class="header-actions">${extraActions}
+        ${backTarget ? `<button class="btn" data-nav="${backTarget}" aria-label="Back">← Back</button>` : ""}</div></header>`;
+  }
+  function bottomBar() {
+    return `<div class="bottom-bar">
+      <button class="btn primary" data-action="add-client">Add New Client</button>
+      <button class="menu-button" data-nav="menu" aria-label="Menu"><span class="hamburger"><i></i><i></i><i></i></span></button></div>`;
+  }
+
+  function calendarMarkup() {
+    const first = new Date(ui.month.getFullYear(), ui.month.getMonth(), 1);
+    const gridStart = addDays(first, -((first.getDay() + 6) % 7));
+    const last = new Date(ui.month.getFullYear(), ui.month.getMonth() + 1, 0);
+    const gridEnd = addDays(last, 6 - ((last.getDay() + 6) % 7));
+    let cells = "";
+    for (let d = new Date(gridStart); d <= gridEnd; d = addDays(d, 1)) {
+      const key = keyOf(d);
+      const jobs = jobsFor(key);
+      const classes = ["day", d.getMonth() !== ui.month.getMonth() ? "outside" : "", key === ui.selected ? "selected" : "", key === todayKey() ? "today" : ""].filter(Boolean).join(" ");
+      const dots = jobs.slice(0, 5).map(j => `<span class="dot ${j.done ? "done" : ""}"></span>`).join("");
+      cells += `<button class="${classes}" data-date="${key}" aria-label="${formatDate(key, { weekday: "long", month: "long", day: "numeric" })}, ${jobs.length} jobs">
+        <span class="day-number">${d.getDate()}</span>
+        ${jobs.length ? (key === ui.selected ? `<div class="job-count">${jobs.length} JOB${jobs.length === 1 ? "" : "S"}</div>` : `<div class="dots">${dots}</div>`) : ""}
+      </button>`;
+    }
+    return `<div class="calendar">${["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(d => `<div class="weekday">${d}</div>`).join("")}${cells}</div>`;
+  }
+
+  function routeMarkup() {
+    const jobs = jobsFor(ui.selected);
+    const cards = jobs.map(job => `<article class="card ${job.done ? "done" : ""}">
+      <div class="card-head">
+        <div><p class="card-name">${esc(job.client.name)}</p><p class="card-meta">${esc(job.client.address || "No address")}<br>${esc(job.client.phone || "No phone")}</p></div>
+        <div class="right-meta"><span class="eyebrow">Cycle</span><strong>Visit ${pad(job.cycle)}</strong><strong class="price">${money.format(job.client.price || 0)}</strong></div>
+      </div>
+      ${job.client.notes ? `<p class="card-meta">${esc(job.client.notes)}</p>` : ""}
+      <div class="card-actions">
+        ${job.client.video ? `<button class="btn" data-play-video="${job.client.id}">▶ House video</button>` : ""}
+        <button class="btn ${job.done ? "" : "primary wide"}" data-toggle-job="${job.client.id}" data-date="${job.date}">${job.done ? "Completed — undo" : "Mark complete"}</button>
+      </div>
+    </article>`).join("");
+    return `<section class="route-panel">
+      <div class="section-head"><h3 class="route-title">${formatDate(ui.selected, { weekday: "long", month: "short", day: "2-digit" })} Route</h3><span class="count-chip">${jobs.length} STOPS</span></div>
+      ${jobs.length ? `<div class="stack">${cards}</div>` : `<p class="empty">No visits scheduled this day.</p>`}
+    </section>`;
+  }
+
+  function renderSchedule() {
+    const extra = `<button class="btn" data-action="print-invoice" aria-label="Print invoice">🖨 Print</button>`;
+    root.innerHTML = `<div class="app">${header("Operations Tool", state.settings.businessName || "TurfCycle 28", null, extra)}
+      <main class="content">
+        <div class="section-head"><h2>${ui.month.toLocaleDateString("en-US", { month: "long", year: "numeric" })}</h2><div class="month-actions"><button class="square-btn" data-action="previous-month" aria-label="Previous month">←</button><button class="square-btn" data-action="next-month" aria-label="Next month">→</button></div></div>
+        ${calendarMarkup()}${routeMarkup()}
+      </main>${bottomBar()}</div>`;
+  }
+
+  function renderMenu() {
+    const options = [
+      ["clients", "▦", "Client Roster", "Manage names, addresses, phones, notes, prices, and cycle dates."],
+      ["finance", "$", "Revenue Ledger", "Track revenue from completed jobs by month, year, and all time."],
+      ["map", "◎", "Client Pins", "Pin clients on the Mapbox map. Click to place, drag to reposition."],
+      ["portal", "⇢", "Client Portal", "Manage each client's public next-visit page."],
+      ["team", "⚙", "Team Portal", "Shareable route screen for your crew."],
+      ["settings", "⌘", "Settings", "Business name, security, backup/restore."]
+    ];
+    root.innerHTML = `<div class="app">${header("Operations Tool", "Menu", "schedule")}<main class="content"><div class="stack">${options.map(([target, icon, title, desc]) => `<button class="menu-card" data-nav="${target}"><span class="menu-icon">${icon}</span><span class="menu-copy"><strong>${title}</strong><span>${desc}</span></span><span class="menu-arrow">→</span></button>`).join("")}</div></main></div>`;
+  }
+
+  function clientCard(client) {
+    return `<article class="card ${client.active ? "" : "paused"}">
+      <div class="card-head"><div><p class="card-name">${esc(client.name)}</p><p class="card-meta">${esc(client.address || "No address")}<br>${esc(client.phone || "No phone")}</p></div><div class="right-meta"><span class="eyebrow">Next visit</span><strong>${formatDate(nextOccurrence(client))}</strong><strong class="price">${client.price == null ? "No price" : money.format(client.price)}</strong></div></div>
+      ${client.notes ? `<p class="card-meta">${esc(client.notes)}</p>` : ""}
+      <div class="card-actions">
+        ${client.video ? `<button class="btn" data-play-video="${client.id}">▶ Video</button>` : ""}
+        <button class="btn" data-edit-client="${client.id}">Edit</button>
+        <button class="btn" data-toggle-client="${client.id}">${client.active ? "Pause" : "Resume"}</button>
+        <button class="btn danger" data-remove-client="${client.id}">Remove</button>
+      </div>
+    </article>`;
+  }
+
+  function renderClients() {
+    const q = ui.rosterQuery.toLowerCase();
+    const filtered = state.clients.filter(c =>
+      (ui.rosterFilter === "all" || (ui.rosterFilter === "active" ? c.active : !c.active)) &&
+      (!q || `${c.name} ${c.address} ${c.phone}`.toLowerCase().includes(q))
+    );
+    const active = state.clients.filter(c => c.active).length;
+    root.innerHTML = `<div class="app">${header("Roster", "Clients", "menu")}<main class="content">
+      <label class="field"><span>Search clients</span><input id="client-search" class="search" value="${esc(ui.rosterQuery)}" placeholder="Name, address, or phone…"></label>
+      <div class="filters">${[["all", `All ${state.clients.length}`],["active", `Active ${active}`],["paused", `Paused ${state.clients.length - active}`]].map(([key, label]) => `<button class="filter-btn ${ui.rosterFilter === key ? "active" : ""}" data-roster-filter="${key}">${label}</button>`).join("")}</div>
+      ${filtered.length ? `<div class="stack">${filtered.map(clientCard).join("")}</div>` : `<p class="empty">No clients match your search.</p>`}
+    </main><div class="bottom-bar"><button class="btn primary" data-action="add-client">Add Client</button></div></div>`;
+  }
+
+  function completedRows() {
+    return state.completed.map(value => {
+      const [clientId, date] = value.split("|");
+      const client = state.clients.find(c => c.id === clientId);
+      return client ? { client, date } : null;
+    }).filter(Boolean);
+  }
+
+  function renderFinance() {
+    const now = new Date();
+    const rows = completedRows().filter(row => {
+      const d = fromKey(row.date);
+      if (ui.financeScope === "month") return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+      if (ui.financeScope === "year") return d.getFullYear() === now.getFullYear();
+      return true;
+    });
+    const revenue = rows.reduce((sum, row) => sum + (row.client.price || 0), 0);
+    const activeValue = state.clients.filter(c => c.active).reduce((sum, c) => sum + (c.price || 0), 0);
+    const monthly = {};
+    completedRows().forEach(row => { const key = row.date.slice(0, 7); monthly[key] = (monthly[key] || 0) + (row.client.price || 0); });
+    const monthRows = Object.entries(monthly).sort((a, b) => b[0].localeCompare(a[0]));
+    root.innerHTML = `<div class="app">${header("Revenue Ledger", "Finance", "menu")}<main class="content">
+      <div class="filters">${[["month", now.toLocaleDateString("en-US", { month: "long" })],["year", String(now.getFullYear())],["all", "All time"]].map(([key, label]) => `<button class="filter-btn ${ui.financeScope === key ? "active" : ""}" data-finance-scope="${key}">${label}</button>`).join("")}</div>
+      <section class="finance-hero"><p class="eyebrow">Revenue collected</p><p class="revenue">${money.format(revenue)}</p><div class="finance-stats"><div><span>Jobs completed</span><strong>${rows.length}</strong></div><div><span>Per cycle (active)</span><strong>${money.format(activeValue)}</strong></div></div></section>
+      <section class="ledger"><div class="section-head"><h3>Monthly totals</h3></div>${monthRows.length ? monthRows.map(([key, total]) => `<div class="ledger-row"><span>${formatDate(`${key}-01`, { month: "long", year: "numeric" })}</span><strong>${money.format(total)}</strong></div>`).join("") : `<p class="empty">Nothing logged yet.</p>`}</section>
+    </main></div>`;
+  }
+
+  // ============================================================
+  // MAPBOX — FIXED (panel no longer destroys map; 30s timeout)
+  // ============================================================
+
+  let mapboxInstance = null;
+  let mapboxMarkers = new Map();
+  let mapboxLoaded = false;
+  let mapEpoch = 0;
+  let lastDiagnostic = null;
+
+  function renderMap() {
+    const epoch = ++mapEpoch;
+    root.innerHTML = `<div class="app">${header("Client Pins", "Map", "menu")}
+      <main class="content">
+        <section class="map-shell">
+          <div id="map"><div class="map-loading">Loading map…</div></div>
+          <div class="map-overlay map-banner-slot"></div>
+          <div class="map-overlay map-style-btn"><button class="btn sm" data-action="toggle-map-style">${state.settings.mapStyle === "streets" ? "Satellite" : "Streets"}</button></div>
+          <div class="map-overlay map-legend"></div>
+        </section>
+        <section class="map-list"></section>
+      </main></div>`;
+    updateMapSidebar();
+    mountMapbox(epoch);
+  }
+
+  async function diagnoseMapbox() {
+    const diag = {
+      timestamp: new Date().toISOString(),
+      url: location.href,
+      protocol: location.protocol,
+      origin: location.origin,
+      userAgent: navigator.userAgent,
+      libraryLoaded: typeof mapboxgl !== "undefined",
+      libraryVersion: (typeof mapboxgl !== "undefined" && mapboxgl.version) || null,
+      webgl1: false, webgl2: false, webglError: null,
+      tokenSet: !!MAPBOX_ACCESS_TOKEN,
+      tokenPrefix: MAPBOX_ACCESS_TOKEN ? MAPBOX_ACCESS_TOKEN.slice(0, 12) + "…" : null,
+      tokenCheckStatus: null, tokenCheckCategory: null, tokenCheckMessage: null
+    };
+    try {
+      diag.webgl1 = !!document.createElement("canvas").getContext("webgl");
+      diag.webgl2 = !!document.createElement("canvas").getContext("webgl2");
+    } catch (e) { diag.webglError = e.message; }
+    if (diag.libraryLoaded && diag.tokenSet) {
+      try {
+        const res = await fetch(
+          `https://api.mapbox.com/styles/v1/mapbox/streets-v12?access_token=${encodeURIComponent(MAPBOX_ACCESS_TOKEN)}`,
+          { method: "HEAD", mode: "cors" }
+        );
+        diag.tokenCheckStatus = res.status;
+        if (res.status === 200) diag.tokenCheckCategory = "ok";
+        else if (res.status === 401) { diag.tokenCheckCategory = "invalid"; diag.tokenCheckMessage = "HTTP 401 Unauthorized"; }
+        else if (res.status === 403) { diag.tokenCheckCategory = "restricted"; diag.tokenCheckMessage = "HTTP 403 Forbidden"; }
+        else if (res.status === 404) { diag.tokenCheckCategory = "notfound"; diag.tokenCheckMessage = "HTTP 404 Not Found"; }
+        else if (res.status === 429) { diag.tokenCheckCategory = "ratelimit"; diag.tokenCheckMessage = "HTTP 429 Rate Limited"; }
+        else { diag.tokenCheckCategory = "other"; diag.tokenCheckMessage = `HTTP ${res.status}`; }
+      } catch (e) {
+        diag.tokenCheckCategory = "unreachable";
+        diag.tokenCheckMessage = e.message || String(e);
+      }
+    }
+    return diag;
+  }
+
+  function buildProblem(diag) {
+    if (!diag.libraryLoaded) return { title: "Mapbox library didn't load", detail: "The Mapbox GL JS script from cdn.jsdelivr.net couldn't load. Check your network/firewall or disable content blockers.", canRetry: true, canInitMap: false };
+    if (!diag.webgl2) return { title: "WebGL2 not supported", detail: "This browser can't create a WebGL2 context — Mapbox GL JS requires it. Try Chrome or Firefox with hardware acceleration enabled. In Chrome, check chrome://gpu.", canRetry: false, canInitMap: false };
+    if (diag.protocol === "file:") return { title: "Opened as a local file (file://)", detail: "Opening the HTML directly from disk. Mapbox GL JS requires a web server. Run 'python -m http.server 8000' in the folder, then open http://localhost:8000.", canRetry: false, canInitMap: false };
+    if (!diag.tokenSet) return { title: "No Mapbox token", detail: "MAPBOX_ACCESS_TOKEN is empty. Paste your public token (starts with pk.) at the top of the script.", canRetry: false, canInitMap: false };
+    if (diag.tokenCheckCategory === "invalid") return { title: "Token invalid or expired (401)", detail: "Regenerate it at account.mapbox.com/access-tokens and paste the new one.", canRetry: true, canInitMap: false };
+    if (diag.tokenCheckCategory === "restricted") return { title: "Token restricted (403)", detail: `Add ${diag.origin} to URL restrictions in Mapbox Console, or remove restrictions. Confirm scopes styles:read + fonts:read are enabled.`, canRetry: true, canInitMap: false };
+    if (diag.tokenCheckCategory === "ratelimit") return { title: "Rate limited (429)", detail: "Mapbox says you've made too many requests. Wait a minute or check your quota at account.mapbox.com.", canRetry: true, canInitMap: false };
+    if (diag.tokenCheckCategory === "unreachable") return { title: "Cannot reach api.mapbox.com", detail: `Network failed (${diag.tokenCheckMessage}). Trying to init anyway — if it works, the check was overly strict.`, canRetry: true, canInitMap: true };
+    return null;
+  }
+
+  async function mountMapbox(epoch) {
+    const container = document.getElementById("map");
+    if (!container) return;
+
+    const diag = await diagnoseMapbox();
+    if (epoch !== mapEpoch) return;
+    lastDiagnostic = diag;
+    console.log("[Mapbox] diagnostics:", diag);
+
+    const problem = buildProblem(diag);
+    if (problem && !problem.canInitMap) {
+      showDiagnosticPanel(diag, problem);
+      return;
+    }
+    if (problem && problem.canInitMap) {
+      console.warn("[Mapbox] Proceeding despite:", problem.detail);
+    }
+
+    destroyMapbox();
+    if (epoch !== mapEpoch) return;
+
+    try {
+      mapboxgl.accessToken = MAPBOX_ACCESS_TOKEN;
+      const styleUrl = state.settings.mapStyle === "satellite"
+        ? "mapbox://styles/mapbox/satellite-streets-v12"
+        : "mapbox://styles/mapbox/streets-v12";
+
+      console.log("[Mapbox] creating map with style:", styleUrl);
+      mapboxInstance = new mapboxgl.Map({
+        container: "map",
+        style: styleUrl,
+        center: getMapCenter(),
+        zoom: 12,
+        attributionControl: true
+      });
+
+      mapboxInstance.addControl(new mapboxgl.NavigationControl(), "top-right");
+
+      mapboxInstance.on("style.load", () => console.log("[Mapbox] style.load"));
+      mapboxInstance.on("idle", () => console.log("[Mapbox] idle"));
+      mapboxInstance.on("sourcedata", (e) => {
+        if (e.isSourceLoaded) console.log("[Mapbox] source loaded:", e.sourceId);
+      });
+
+      mapboxInstance.on("load", () => {
+        console.log("[Mapbox] LOAD event");
+        if (!mapboxInstance) return;
+        mapboxLoaded = true;
+        const loading = container.querySelector(".map-loading");
+        if (loading) loading.remove();
+        const errPanel = container.querySelector(".map-error");
+        if (errPanel) errPanel.remove();
+        syncMapMarkers();
+      });
+
+      mapboxInstance.on("error", (e) => {
+        console.error("[Mapbox] error:", e);
+        const err = e?.error || {};
+        if (err.status === 401) showDiagnosticPanel(diag, { title: "Runtime error: 401 Unauthorized", detail: "Token became invalid at runtime.", canRetry: true });
+        else if (err.status === 403) showDiagnosticPanel(diag, { title: "Runtime error: 403 Forbidden", detail: "Token restricted at runtime.", canRetry: true });
+        else if (err.status === 429) showDiagnosticPanel(diag, { title: "Runtime error: 429 Rate Limited", detail: "Mapbox quota exceeded. Check account.mapbox.com.", canRetry: true });
+        else if (err.status) showDiagnosticPanel(diag, { title: "Runtime error: HTTP " + err.status, detail: err.message || "Map request failed.", canRetry: true });
+      });
+
+      mapboxInstance.on("click", (e) => {
+        if (e.defaultPrevented) return;
+        if (!ui.pinningId) return;
+        const c = state.clients.find(x => x.id === ui.pinningId);
+        if (!c) return;
+        c.lat = e.lngLat.lat;
+        c.lng = e.lngLat.lng;
+        ui.pinningId = null;
+        repo.save();
+        toast(`${c.name} pinned`);
+        syncMapMarkers();
+        updateMapSidebar();
+      });
+
+      setTimeout(() => {
+        if (!mapboxInstance) return;
+        const canvas = container.querySelector("canvas");
+        console.log("[Mapbox] after 2s — canvas:", canvas ? `${canvas.width}x${canvas.height}` : "MISSING", "loaded:", mapboxLoaded);
+      }, 2000);
+
+      setTimeout(() => {
+        if (mapboxInstance && !mapboxLoaded && epoch === mapEpoch) {
+          console.warn("[Mapbox] 30s timeout — map not loaded");
+          showDiagnosticPanel(diag, {
+            title: "Map load timeout (30s)",
+            detail: "The map was created but its load event didn't fire within 30 seconds. Check DevTools Console for [Mapbox] log lines to see which stage failed.",
+            canRetry: true
+          });
+        }
+      }, 30000);
+
+      window.addEventListener("resize", onMapResize);
+    } catch (e) {
+      console.error("[Mapbox] init exception:", e);
+      showDiagnosticPanel(diag, {
+        title: "Map initialization exception",
+        detail: (e.message || String(e)) + " — the mapboxgl.Map constructor failed.",
+        canRetry: true
+      });
+    }
+  }
+
+  function showDiagnosticPanel(diag, problem) {
+    const container = document.getElementById("map");
+    if (!container) return;
+
+    // CRITICAL FIX: Do NOT clear innerHTML. That destroys the map if it exists.
+    // Just remove existing panel and append a new one as an overlay.
+
+    const loading = container.querySelector(".map-loading");
+    if (loading) loading.remove();
+
+    const existing = container.querySelector(".map-error");
+    if (existing) existing.remove();
+
+    const canvas = container.querySelector("canvas");
+    diag.canvasExists = !!canvas;
+    diag.canvasSize = canvas ? `${canvas.width}×${canvas.height}` : null;
+    diag.mapInstance = !!mapboxInstance;
+    diag.styleLoaded = !!(mapboxInstance && mapboxInstance.isStyleLoaded && mapboxInstance.isStyleLoaded());
+
+    const checks = [
+      { label: "Library", ok: diag.libraryLoaded, value: diag.libraryLoaded ? ("v" + (diag.libraryVersion || "?")) : "not loaded" },
+      { label: "WebGL2", ok: diag.webgl2, value: diag.webgl2 ? "supported" : (diag.webglError || "not supported") },
+      { label: "Protocol", ok: diag.protocol !== "file:", value: diag.protocol },
+      { label: "Token", ok: diag.tokenSet, value: diag.tokenPrefix || "missing" },
+      { label: "Token check", ok: diag.tokenCheckCategory === "ok", value: diag.tokenCheckMessage || diag.tokenCheckCategory || "skipped" },
+      { label: "Canvas", ok: diag.canvasExists, value: diag.canvasSize || "not created yet" },
+      { label: "Style", ok: !!diag.styleLoaded, value: diag.styleLoaded ? "loaded" : "not yet" }
+    ];
+
+    const panel = document.createElement("div");
+    panel.className = "map-error";
+    panel.innerHTML = `<div class="map-error-inner">
+      <div class="map-error-heading">⚠ ${esc(problem.title)}</div>
+      <div class="map-error-detail">${esc(problem.detail)}</div>
+      <div class="map-error-checks">
+        ${checks.map(c => `<div class="map-error-check ${c.ok ? "ok" : "fail"}">
+          <span class="map-error-check-icon">${c.ok ? "✓" : "✕"}</span>
+          <span class="map-error-check-label">${esc(c.label)}</span>
+          <span class="map-error-check-value">${esc(String(c.value))}</span>
+        </div>`).join("")}
+      </div>
+      <div class="map-error-actions">
+        ${problem.canRetry ? `<button class="btn primary" data-action="retry-map">Retry</button>` : ""}
+        <button class="btn" data-action="dismiss-map-panel">Dismiss</button>
+        <button class="btn" data-action="copy-map-diagnostics">Copy diagnostics</button>
+      </div>
+    </div>`;
+    container.appendChild(panel);
+  }
+
+  function copyMapDiagnostics() {
+    const text = JSON.stringify(lastDiagnostic, null, 2);
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(() => toast("Diagnostics copied")).catch(() => { console.log("DIAGNOSTICS:\n" + text); toast("Logged to console"); });
+    } else { console.log("DIAGNOSTICS:\n" + text); toast("Logged to console"); }
+  }
+
+  function onMapResize() { if (mapboxInstance) { try { mapboxInstance.resize(); } catch (e) {} } }
+
+  function destroyMapbox() {
+    window.removeEventListener("resize", onMapResize);
+    if (mapboxInstance) { try { mapboxInstance.remove(); } catch (e) {} mapboxInstance = null; }
+    mapboxMarkers.clear();
+    mapboxLoaded = false;
+  }
+
+  function syncMapMarkers() {
+    if (!mapboxInstance || !mapboxLoaded) return;
+    const active = state.clients.filter(c => c.active && c.lat != null && c.lng != null);
+    const activeIds = new Set(active.map(c => c.id));
+    for (const [id, marker] of [...mapboxMarkers]) {
+      if (!activeIds.has(id)) { try { marker.remove(); } catch (e) {} mapboxMarkers.delete(id); }
+    }
+    active.forEach((client, idx) => {
+      if (mapboxMarkers.has(client.id)) {
+        const marker = mapboxMarkers.get(client.id);
+        marker.setLngLat([client.lng, client.lat]);
+        const el = marker.getElement();
+        const circle = el.querySelector(".tc-pin-circle");
+        if (circle) circle.textContent = String(idx + 1);
+        if (ui.highlightedPin === client.id) el.classList.add("highlight");
+        else el.classList.remove("highlight");
+      } else {
+        createClientMarker(client, idx + 1);
+      }
+    });
+    updateMapSidebar();
+  }
+
+  function createClientMarker(client, index) {
+    if (!mapboxInstance) return;
+    const el = document.createElement("div");
+    el.className = "tc-pin";
+    if (ui.highlightedPin === client.id) el.classList.add("highlight");
+    const circle = document.createElement("div");
+    circle.className = "tc-pin-circle";
+    circle.textContent = String(index);
+    el.appendChild(circle);
+
+    const stop = (e) => { e.stopPropagation(); if (e.cancelable) e.preventDefault(); };
+    el.addEventListener("pointerdown", stop);
+    el.addEventListener("mousedown", stop);
+    el.addEventListener("touchstart", stop, { passive: false });
+    el.addEventListener("click", (e) => { stop(e); ui.highlightedPin = client.id; syncMapMarkers(); });
+
+    const marker = new mapboxgl.Marker({ element: el, draggable: true, anchor: "bottom" })
+      .setLngLat([client.lng, client.lat]).addTo(mapboxInstance);
+
+    marker.on("dragend", () => {
+      const lngLat = marker.getLngLat();
+      client.lat = lngLat.lat; client.lng = lngLat.lng;
+      repo.save(); toast(`${client.name} moved`); updateMapSidebar();
+    });
+    mapboxMarkers.set(client.id, marker);
+  }
+
+  function getMapCenter() {
+    const pinned = state.clients.filter(c => c.active && c.lat != null && c.lng != null);
+    if (pinned.length > 0) {
+      return [
+        pinned.reduce((s, c) => s + c.lng, 0) / pinned.length,
+        pinned.reduce((s, c) => s + c.lat, 0) / pinned.length
+      ];
+    }
+    return [-122.4194, 37.7749];
+  }
+
+  function updateMapSidebar() {
+    const active = state.clients.filter(c => c.active);
+    const pinned = active.filter(c => c.lat != null && c.lng != null);
+    const bannerSlot = document.querySelector(".map-banner-slot");
+    if (bannerSlot) {
+      const pinning = state.clients.find(c => c.id === ui.pinningId);
+      bannerSlot.innerHTML = pinning
+        ? `<div class="map-banner"><span>Click the map to place ${esc(pinning.name)}</span><button data-action="cancel-pin">Cancel</button></div>`
+        : "";
+    }
+    const legend = document.querySelector(".map-legend");
+    if (legend) legend.innerHTML = `<b>${pinned.length}</b> pinned · <b>${active.length - pinned.length}</b> unpinned<br>Click a client below → Pin, then click the map`;
+    const list = document.querySelector(".map-list");
+    if (list) {
+      list.innerHTML = `<p class="eyebrow">${pinned.length} pinned · ${active.length - pinned.length} unpinned</p>` +
+        active.map(c => {
+          const isPinned = c.lat != null && c.lng != null;
+          return `<div class="map-row ${isPinned ? "" : "unpinned"}">
+            <div><p class="card-name">${esc(c.name)}</p><p class="card-meta">${isPinned ? `${c.lat.toFixed(4)}, ${c.lng.toFixed(4)}` : esc(c.address || "No address")}</p></div>
+            <div class="map-actions">
+              ${isPinned ? `<button class="btn" data-show-pin="${c.id}">Show</button>` : ""}
+              <button class="btn ${ui.pinningId === c.id ? "warm" : "primary"}" data-pin-client="${c.id}">${ui.pinningId === c.id ? "Cancel" : isPinned ? "Re-pin" : "Pin"}</button>
+            </div>
+          </div>`;
+        }).join("");
+    }
+  }
+
+  async function geocodeAddress(address) {
+    if (!address || !address.trim()) return null;
+    try {
+      const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(address)}`;
+      const res = await fetch(url, { headers: { "Accept-Language": navigator.language || "en" } });
+      const data = await res.json();
+      if (data && data[0]) return { lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon) };
+    } catch (e) {}
+    return null;
+  }
+
+  // ============ OTHER VIEWS ============
+  function renderPortal() {
+    const live = state.clients.filter(c => c.portal).length;
+    root.innerHTML = `<div class="app">${header(`${live} of ${state.clients.length} live`, "Client Portal", "menu")}<main class="content"><div class="stack">${state.clients.map(portalCard).join("")}</div></main></div>`;
+  }
+  function portalCard(client) {
+    return `<article class="card ${client.active ? "" : "paused"}">
+      <div class="card-head"><div><p class="card-name">${esc(client.name)}</p><p class="card-meta">Next visit ${formatDate(nextOccurrence(client))} · ${money.format(client.price || 0)}</p></div><button class="btn ${client.portal ? "primary" : ""}" data-toggle-portal="${client.id}">Portal ${client.portal ? "on" : "off"}</button></div>
+      ${client.portal ? `<div class="link-box"><div class="fake-link">#/p/${esc(client.token)}</div><div class="card-actions"><button class="btn" data-copy="${esc(client.token)}" data-copy-type="portal">Copy link</button><button class="btn" data-open-portal="${client.id}">Open preview</button><button class="btn danger" data-reset-portal="${client.id}">Reset link</button></div></div>` : ""}
+      <div class="field-grid two"><label class="field"><span>Address</span><input data-portal-address="${client.id}" value="${esc(client.address)}"></label><label class="field"><span>Price per visit ($)</span><input type="number" min="0" step="0.01" data-portal-price="${client.id}" value="${client.price ?? ""}"></label></div>
+      <button class="btn primary block" style="margin-top:10px" data-save-portal="${client.id}">Save changes</button>
+    </article>`;
+  }
+  function renderTeam() {
+    const team = state.team;
+    root.innerHTML = `<div class="app">${header(team.enabled ? "Link is live" : "Link is off", "Team Portal", "menu")}<main class="content"><div class="stack">
+      <section class="card"><p class="eyebrow">Shareable link</p><p class="fake-link">#/t/${esc(team.token)}</p><div class="card-actions"><button class="btn" data-copy="${esc(team.token)}" data-copy-type="team">Copy link</button><button class="btn" data-action="open-team-preview">Open preview</button><button class="btn danger" data-action="reset-team-link">Reset link</button></div><p class="card-meta">Team view shows stops, addresses, phones, notes, and house videos. Prices hidden.</p></section>
+      <section class="card"><div class="card-head"><div><p class="card-name">LINK ACCESS</p><p class="card-meta">Turn off to close the shared screen.</p></div><button class="btn ${team.enabled ? "primary" : ""}" data-action="toggle-team">${team.enabled ? "On" : "Off"}</button></div></section>
+      <section class="card"><label class="field"><span>Team name shown on the page</span><input id="team-name" value="${esc(team.name)}"></label><button class="btn primary block" style="margin-top:10px" data-action="save-team-name">Save name</button></section>
+    </div></main></div>`;
+  }
+  function renderSettings() {
+    const hasPass = !!state.settings.passcodeHash;
+    root.innerHTML = `<div class="app">${header("Configuration", "Settings", "menu")}<main class="content"><div class="stack">
+      <section class="card"><label class="field"><span>Business name</span><input id="settings-biz-name" value="${esc(state.settings.businessName || "")}"></label><button class="btn primary block" style="margin-top:10px" data-action="save-biz-name">Save name</button></section>
+      <section class="card"><div class="card-head"><div><p class="card-name">PASSCODE LOCK</p><p class="card-meta">${hasPass ? "Passcode is set." : "No passcode set."}</p></div></div>
+        <div class="field-grid"><label class="field"><span>${hasPass ? "Change passcode (min 4 chars)" : "Set passcode (min 4 chars)"}</span><input id="settings-passcode" type="password" autocomplete="new-password" placeholder="${hasPass ? "••••" : "e.g. 4821"}"></label></div>
+        <div style="display:flex;gap:8px;margin-top:10px"><button class="btn primary" style="flex:1" data-action="set-passcode">${hasPass ? "Change" : "Set"}</button>${hasPass ? `<button class="btn danger" style="flex:1" data-action="clear-passcode">Remove</button>` : ""}</div>
+      </section>
+      <section class="card"><div class="card-head"><div><p class="card-name">BACKUP & RESTORE</p><p class="card-meta">Export your data as JSON.</p></div></div>
+        <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn primary" data-action="export-data">Export JSON</button><button class="btn" data-action="import-data">Import JSON</button></div>
+      </section>
+      <section class="card"><div class="card-head"><div><p class="card-name">RESET</p><p class="card-meta">Restores sample data.</p></div></div><button class="btn danger block" style="margin-top:10px" data-action="reset-data">Reset to sample data</button></section>
+    </div></main></div>`;
+  }
+
+  function showModal(type, clientId = null) {
+    ui.modal = { type, clientId };
+    if (type === "client-form") {
+      const client = state.clients.find(c => c.id === clientId);
+      const start = client?.start || ui.selected || todayKey();
+      modalRoot.innerHTML = `<div class="modal-backdrop" data-close-backdrop><section class="modal" role="dialog" aria-modal="true" aria-labelledby="client-form-title"><div class="modal-head"><h2 id="client-form-title">${client ? "Edit Client" : "Add New Client"}</h2><button class="square-btn" data-close-modal aria-label="Close">✕</button></div>
+        <form id="client-form" class="form-stack" data-client-id="${client?.id || ""}">
+          <label class="field"><span>Client name</span><input name="name" required value="${esc(client?.name || "")}"></label>
+          <label class="field"><span>Address</span><input name="address" id="address-input" value="${esc(client?.address || "")}"></label>
+          <button type="button" class="btn" data-action="geocode-address" style="margin-top:-4px">📍 Locate on map</button>
+          <label class="field"><span>Phone</span><input name="phone" value="${esc(client?.phone || "")}"></label>
+          <label class="field"><span>First service date</span><input name="start" type="date" required value="${start}"></label>
+          <label class="field"><span>Price per visit ($)</span><input name="price" type="number" min="0" step="0.01" placeholder="45.00" value="${client?.price ?? ""}"></label>
+          <label class="field"><span>Notes</span><textarea name="notes">${esc(client?.notes || "")}</textarea></label>
+          <div class="video-box"><label class="field"><span>House video</span><input name="video" type="file" accept="video/*"></label><video id="video-preview" class="video-preview ${client?.video ? "" : "hidden"}" controls ${client?.video ? `src="${esc(client.video)}"` : ""}></video></div>
+          <div class="projection"><p class="eyebrow">28-Day Projection</p><div id="projection-dates" class="projection-dates">${projectionMarkup(start)}</div></div>
+          <button class="btn primary block" type="submit">${client ? "Save changes" : "Save client"}</button>
+        </form></section></div>`;
+      if (client?.lat != null) {
+        const form = document.getElementById("client-form");
+        form.dataset.lat = client.lat;
+        form.dataset.lng = client.lng;
+      }
+    } else if (type === "video") {
+      const client = state.clients.find(c => c.id === clientId);
+      if (!client?.video) return;
+      modalRoot.innerHTML = `<div class="modal-backdrop" data-close-backdrop><section class="modal" role="dialog" aria-modal="true"><div class="modal-head"><h2>${esc(client.name)} — House Video</h2><button class="square-btn" data-close-modal aria-label="Close">✕</button></div><video class="video-preview" controls autoplay src="${esc(client.video)}"></video></section></div>`;
+    } else if (type === "client-portal") {
+      const client = state.clients.find(c => c.id === clientId);
+      if (!client) return;
+      modalRoot.innerHTML = `<div class="modal-backdrop" data-close-backdrop><section class="modal" role="dialog" aria-modal="true"><div class="modal-head"><h2>Client Link Preview</h2><button class="square-btn" data-close-modal aria-label="Close">✕</button></div><div class="portal-preview"><p class="eyebrow">${esc(state.settings.businessName)} · Private client page</p><h3>${esc(client.name)}</h3><div class="big-date"><span class="eyebrow">Next service visit</span><strong>${formatDate(nextOccurrence(client), { weekday: "long", month: "long", day: "numeric" })}</strong></div><p class="card-meta">SERVICE ADDRESS<br><strong>${esc(client.address || "No address")}</strong></p><p class="card-meta">PRICE PER VISIT<br><strong class="price">${money.format(client.price || 0)}</strong></p>${client.video ? `<video class="video-preview" controls src="${esc(client.video)}"></video>` : ""}</div></section></div>`;
+    } else if (type === "team-preview") {
+      const jobs = jobsFor(ui.selected);
+      modalRoot.innerHTML = `<div class="modal-backdrop" data-close-backdrop><section class="modal" role="dialog" aria-modal="true"><div class="modal-head"><h2>Team Link Preview</h2><button class="square-btn" data-close-modal aria-label="Close">✕</button></div><div class="portal-preview"><p class="eyebrow">${esc(state.team.name)}</p><h3>${formatDate(ui.selected, { weekday: "long", month: "long", day: "numeric" })} Route</h3><p class="card-meta">${jobs.length} stops · prices hidden</p><div class="stack" style="margin-top:14px">${jobs.length ? jobs.map(j => `<div class="card"><p class="card-name">${esc(j.client.name)}</p><p class="card-meta">${esc(j.client.address)}<br>${esc(j.client.phone)}<br>${esc(j.client.notes)}</p></div>`).join("") : `<p class="empty">No visits scheduled for the selected day.</p>`}</div></div></section></div>`;
+    }
+  }
+
+  function projectionMarkup(start) {
+    return [0, 1, 2, 3].map((n, i) => `${i ? `<span>→</span>` : ""}<div><span>${formatDate(keyOf(addDays(fromKey(start), n * CYCLE_DAYS)), { month: "short" })}</span><strong>${formatDate(keyOf(addDays(fromKey(start), n * CYCLE_DAYS)), { day: "2-digit" })}</strong></div>`).join("");
+  }
+
+  function closeModal() { ui.modal = null; modalRoot.innerHTML = ""; }
+
+  function copyText(text, label = "Link copied") {
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(() => toast(label)).catch(() => toast(text));
+    } else toast(text);
+  }
+
+  function renderPublicPortal(token) {
+    const client = state.clients.find(c => c.token === token && c.portal);
+    if (!client) { root.innerHTML = `<div class="portal-shell"><div class="portal-off"><h1>Link unavailable</h1><p>This page is not active.</p></div></div>`; return; }
+    const next = nextOccurrence(client);
+    root.innerHTML = `<div class="portal-shell"><div class="portal-hero"><div class="brand-mark">TC</div><h1>${esc(state.settings.businessName)}</h1><p>Private client page</p></div>
+      <div class="portal-body"><h2 style="margin:0 0 12px">${esc(client.name)}</h2>
+        <div class="portal-row"><span class="lbl">Next visit</span><span class="val">${formatDate(next, { weekday: "long", month: "long", day: "numeric" })}</span></div>
+        <div class="portal-row"><span class="lbl">Address</span><span class="val">${esc(client.address || "—")}</span></div>
+        <div class="portal-row"><span class="lbl">Price per visit</span><span class="val price">${money.format(client.price || 0)}</span></div>
+        ${client.video ? `<video class="video-preview" controls src="${esc(client.video)}"></video>` : ""}</div></div>`;
+  }
+  function renderPublicTeam(token) {
+    const team = state.team;
+    if (!team.enabled || team.token !== token) { root.innerHTML = `<div class="portal-shell"><div class="portal-off"><h1>Link unavailable</h1><p>This team page is not active.</p></div></div>`; return; }
+    const jobs = jobsFor(ui.selected);
+    root.innerHTML = `<div class="portal-shell"><div class="portal-hero"><div class="brand-mark">TC</div><h1>${esc(team.name)}</h1><p>${formatDate(ui.selected, { weekday: "long", month: "long", day: "numeric" })} Route</p></div>
+      <div class="portal-body"><p class="eyebrow">${jobs.length} stops</p>
+        <div class="stack" style="margin-top:12px">${jobs.length ? jobs.map(j => `<div class="card"><p class="card-name">${esc(j.client.name)}</p><p class="card-meta">${esc(j.client.address || "")}<br>${esc(j.client.phone || "")}${j.client.notes ? `<br>${esc(j.client.notes)}` : ""}</p></div>`).join("") : `<p class="empty">No visits scheduled.</p>`}</div></div></div>`;
+  }
+
+  function handleRoute() {
+    const { path, param } = parseHash();
+    if (path !== "map") { mapEpoch++; destroyMapbox(); ui.pinningId = null; }
+    if (path === "p" && param) { renderPublicPortal(param); return; }
+    if (path === "t" && param) { renderPublicTeam(param); return; }
+    if (state.settings.passcodeHash && !isAuthed()) { renderAuthGate(); return; }
+    if (routes[path]) routes[path]();
+    else routes.schedule();
+  }
+
+  function isAuthed() { try { return sessionStorage.getItem("tc28.authed") === "1"; } catch { return false; } }
+
+  function renderAuthGate() {
+    root.innerHTML = `<div class="auth-screen"><div class="auth-card"><div class="brand-mark">TC</div><h1>${esc(state.settings.businessName)}</h1><p>Enter passcode to continue</p>
+      <form id="auth-form"><input id="auth-input" type="password" inputmode="numeric" autocomplete="off" placeholder="••••" maxlength="12" autofocus><div class="auth-error" id="auth-error"></div><button class="btn primary block" type="submit">Unlock</button></form></div></div>`;
+    document.getElementById("auth-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const val = document.getElementById("auth-input").value;
+      const hash = await hashPasscode(val);
+      if (hash === state.settings.passcodeHash) { try { sessionStorage.setItem("tc28.authed", "1"); } catch {} handleRoute(); }
+      else { document.getElementById("auth-error").textContent = "Incorrect passcode"; document.getElementById("auth-input").value = ""; }
+    });
+  }
+
+  document.addEventListener("click", async (e) => {
+    const target = e.target.closest("button, [data-nav]");
+    if (!target) { if (e.target.matches("[data-close-backdrop]")) closeModal(); return; }
+    if (target.dataset.nav) { closeModal(); navigate(target.dataset.nav); return; }
+    if (target.dataset.date && target.classList.contains("day")) { ui.selected = target.dataset.date; render(); return; }
+    if (target.dataset.action === "previous-month") { ui.month = new Date(ui.month.getFullYear(), ui.month.getMonth() - 1, 1); render(); return; }
+    if (target.dataset.action === "next-month") { ui.month = new Date(ui.month.getFullYear(), ui.month.getMonth() + 1, 1); render(); return; }
+    if (target.dataset.action === "add-client") { showModal("client-form"); return; }
+    if (target.dataset.action === "print-invoice") { window.print(); return; }
+    if (target.dataset.closeModal !== undefined || target.hasAttribute("data-close-modal")) { closeModal(); return; }
+
+    if (target.dataset.action === "geocode-address") {
+      const addr = document.getElementById("address-input").value.trim();
+      if (!addr) { toast("Enter an address first"); return; }
+      toast("Looking up address…");
+      const coords = await geocodeAddress(addr);
+      if (coords) {
+        const form = document.getElementById("client-form");
+        form.dataset.lat = coords.lat; form.dataset.lng = coords.lng;
+        toast(`Located: ${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)}`);
+      } else toast("Address not found");
+      return;
+    }
+
+    if (target.dataset.toggleJob) {
+      const key = `${target.dataset.toggleJob}|${target.dataset.date}`;
+      if (state.completed.includes(key)) { state.completed = state.completed.filter(k => k !== key); toast("Completion undone"); }
+      else { state.completed.push(key); toast("Job complete — added to revenue"); }
+      repo.save(); render(); return;
+    }
+
+    if (target.dataset.rosterFilter) { ui.rosterFilter = target.dataset.rosterFilter; render(); return; }
+    if (target.dataset.editClient) { showModal("client-form", target.dataset.editClient); return; }
+    if (target.dataset.toggleClient) {
+      const c = state.clients.find(c => c.id === target.dataset.toggleClient);
+      if (c) { c.active = !c.active; repo.save(); toast(`${c.name} ${c.active ? "resumed" : "paused"}`); render(); }
+      return;
+    }
+    if (target.dataset.removeClient) {
+      const c = state.clients.find(c => c.id === target.dataset.removeClient);
+      if (!c) return;
+      const ok = await confirmDialog("Remove client?", `Remove ${c.name} and all their history?`);
+      if (ok) {
+        state.clients = state.clients.filter(item => item.id !== c.id);
+        state.completed = state.completed.filter(key => !key.startsWith(c.id + "|"));
+        repo.save(); toast("Client removed"); render();
+      }
+      return;
+    }
+    if (target.dataset.financeScope) { ui.financeScope = target.dataset.financeScope; render(); return; }
+
+    // ===== MAP ACTIONS =====
+    if (target.dataset.action === "retry-map") { renderMap(); return; }
+    if (target.dataset.action === "dismiss-map-panel") {
+      const container = document.getElementById("map");
+      if (container) {
+        const panel = container.querySelector(".map-error");
+        if (panel) panel.remove();
+      }
+      return;
+    }
+    if (target.dataset.action === "copy-map-diagnostics") { copyMapDiagnostics(); return; }
+    if (target.dataset.action === "toggle-map-style") {
+      state.settings.mapStyle = state.settings.mapStyle === "streets" ? "satellite" : "streets";
+      repo.save(); renderMap(); return;
+    }
+    if (target.dataset.action === "cancel-pin") { ui.pinningId = null; updateMapSidebar(); return; }
+    if (target.dataset.pinClient) {
+      ui.pinningId = ui.pinningId === target.dataset.pinClient ? null : target.dataset.pinClient;
+      updateMapSidebar();
+      if (ui.pinningId && mapboxInstance && mapboxLoaded) {
+        const c = state.clients.find(x => x.id === ui.pinningId);
+        if (c && c.lat != null && c.lng != null) mapboxInstance.flyTo({ center: [c.lng, c.lat], zoom: 15, duration: 400 });
+      }
+      return;
+    }
+    if (target.dataset.showPin) {
+      const c = state.clients.find(x => x.id === target.dataset.showPin);
+      if (c && c.lat != null) {
+        ui.highlightedPin = c.id; syncMapMarkers();
+        if (mapboxInstance && mapboxLoaded) mapboxInstance.flyTo({ center: [c.lng, c.lat], zoom: 15, duration: 600 });
+        toast(`${c.name} highlighted`);
+      }
+      return;
+    }
+    if (target.dataset.playVideo) { showModal("video", target.dataset.playVideo); return; }
+    if (target.dataset.togglePortal) {
+      const c = state.clients.find(c => c.id === target.dataset.togglePortal);
+      if (c) { c.portal = !c.portal; repo.save(); render(); }
+      return;
+    }
+    if (target.dataset.copy) {
+      const type = target.dataset.copyType;
+      const base = location.origin + location.pathname;
+      const link = type === "portal" ? `${base}#/p/${target.dataset.copy}` : `${base}#/t/${target.dataset.copy}`;
+      copyText(link, "Link copied"); return;
+    }
+    if (target.dataset.openPortal) { showModal("client-portal", target.dataset.openPortal); return; }
+    if (target.dataset.resetPortal) {
+      const c = state.clients.find(c => c.id === target.dataset.resetPortal);
+      if (!c) return;
+      const ok = await confirmDialog("Reset link?", "Old link will stop working.");
+      if (ok) { c.token = uid(); repo.save(); toast("New link"); render(); }
+      return;
+    }
+    if (target.dataset.savePortal) {
+      const c = state.clients.find(c => c.id === target.dataset.savePortal);
+      if (!c) return;
+      const address = document.querySelector(`[data-portal-address="${c.id}"]`).value.trim();
+      const price = Number(document.querySelector(`[data-portal-price="${c.id}"]`).value);
+      c.address = address; c.price = Number.isFinite(price) && price >= 0 ? price : null;
+      repo.save(); toast("Portal updated"); render(); return;
+    }
+    if (target.dataset.action === "toggle-team") { state.team.enabled = !state.team.enabled; repo.save(); render(); return; }
+    if (target.dataset.action === "save-team-name") {
+      state.team.name = document.getElementById("team-name").value.trim() || "Route Schedule";
+      repo.save(); toast("Team name saved"); render(); return;
+    }
+    if (target.dataset.action === "reset-team-link") {
+      const ok = await confirmDialog("Reset team link?", "Old link will stop working.");
+      if (ok) { state.team.token = uid(); repo.save(); toast("New link"); render(); }
+      return;
+    }
+    if (target.dataset.action === "open-team-preview") {
+      if (state.team.enabled) showModal("team-preview"); else toast("Turn link on first");
+      return;
+    }
+    if (target.dataset.action === "save-biz-name") {
+      state.settings.businessName = document.getElementById("settings-biz-name").value.trim() || "TurfCycle 28";
+      repo.save(); toast("Saved"); render(); return;
+    }
+    if (target.dataset.action === "set-passcode") {
+      const val = document.getElementById("settings-passcode").value.trim();
+      if (val.length < 4) { toast("Min 4 characters"); return; }
+      state.settings.passcodeHash = await hashPasscode(val);
+      repo.save(); toast("Passcode set"); render(); return;
+    }
+    if (target.dataset.action === "clear-passcode") {
+      const ok = await confirmDialog("Remove passcode?", "Dashboard will be open.");
+      if (ok) { state.settings.passcodeHash = null; try { sessionStorage.removeItem("tc28.authed"); } catch {} repo.save(); toast("Removed"); render(); }
+      return;
+    }
+    if (target.dataset.action === "export-data") {
+      const blob = new Blob([repo.exportJSON()], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a"); a.href = url; a.download = `turfcycle-${todayKey()}.json`; a.click();
+      URL.revokeObjectURL(url); toast("Backup downloaded"); return;
+    }
+    if (target.dataset.action === "import-data") {
+      const input = document.createElement("input");
+      input.type = "file"; input.accept = "application/json";
+      input.onchange = () => {
+        const file = input.files[0]; if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => { if (repo.importJSON(reader.result)) { toast("Restored"); render(); } };
+        reader.readAsText(file);
+      };
+      input.click(); return;
+    }
+    if (target.dataset.action === "reset-data") {
+      const ok = await confirmDialog("Reset all data?", "Restores sample data.");
+      if (ok) { repo.reset(); ui.selected = todayKey(); ui.month = startMonth(new Date()); toast("Reset"); handleRoute(); }
+      return;
+    }
+  });
+
+  document.addEventListener("input", (e) => {
+    if (e.target.id === "client-search") {
+      ui.rosterQuery = e.target.value;
+      const position = e.target.selectionStart;
+      renderClients();
+      const input = document.getElementById("client-search");
+      input.focus(); input.setSelectionRange(position, position);
+    }
+    if (e.target.name === "start" && e.target.value) {
+      const el = document.getElementById("projection-dates");
+      if (el) el.innerHTML = projectionMarkup(e.target.value);
+    }
+  });
+
+  document.addEventListener("change", (e) => {
+    if (e.target.name === "video" && e.target.files?.[0]) {
+      const preview = document.getElementById("video-preview");
+      preview.src = URL.createObjectURL(e.target.files[0]);
+      preview.classList.remove("hidden");
+    }
+  });
+
+  document.addEventListener("submit", (e) => {
+    if (e.target.id !== "client-form") return;
+    e.preventDefault();
+    const form = e.target;
+    const data = new FormData(form);
+    const existing = state.clients.find(c => c.id === form.dataset.clientId);
+    const priceText = String(data.get("price") || "").trim();
+    const price = priceText === "" ? null : Number(priceText);
+    if (price != null && (!Number.isFinite(price) || price < 0)) { toast("Valid price required"); return; }
+    const file = data.get("video");
+    const video = file instanceof File && file.size ? URL.createObjectURL(file) : existing?.video || null;
+    const lat = form.dataset.lat ? parseFloat(form.dataset.lat) : (existing?.lat ?? null);
+    const lng = form.dataset.lng ? parseFloat(form.dataset.lng) : (existing?.lng ?? null);
+    const values = {
+      name: String(data.get("name")).trim(), address: String(data.get("address")).trim(),
+      phone: String(data.get("phone")).trim(), notes: String(data.get("notes")).trim(),
+      start: String(data.get("start")), price, video, lat, lng
+    };
+    if (existing) Object.assign(existing, values);
+    else state.clients.push({ id: uid(), active: true, portal: false, token: uid(), ...values });
+    repo.save(); closeModal();
+    toast(existing ? "Client updated" : `Scheduled every ${CYCLE_DAYS} days`);
+    render();
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && ui.modal) { closeModal(); return; }
+  });
+
+  function render() { closeModal(); handleRoute(); window.scrollTo(0, 0); }
+  function init() { state = repo.load(); window.addEventListener("hashchange", handleRoute); if (!location.hash) location.hash = "#/schedule"; handleRoute(); }
+  init();
+})();
+</script>
+</body>
+</html>
